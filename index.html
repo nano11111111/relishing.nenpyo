@@ -1,12 +1,62 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { 
-  Search, Filter, Calendar, Map, CheckCircle2, Circle, ArrowRightLeft, 
-  X, Info, BookOpen, Gamepad2, Timer, Trophy, ArrowUp, ArrowDown, 
-  Lightbulb, HelpCircle, Check, AlertCircle, RefreshCw, Home, Play, RotateCcw
-} from 'lucide-react';
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>歴史総合 学習アプリ</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* カスタムスクロールバーなどの微調整 */
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* アニメーション用クラス */
+        .fade-in {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 font-sans text-slate-800 min-h-screen">
 
+    <div id="app" class="p-4 md:p-8">
+        <!-- コンテンツはJavaScriptによってここに描画されます -->
+    </div>
+
+    <!-- モーダル用コンテナ -->
+    <div id="modal-container" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm fade-in">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden transform transition-all">
+            <div class="bg-indigo-600 p-4 flex justify-between items-start text-white">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="book-open" class="w-5 h-5"></i>
+                    <h3 id="modal-title" class="text-lg font-bold pr-4"></h3>
+                </div>
+                <button onclick="closeModal()" class="text-white/80 hover:text-white hover:bg-indigo-500 rounded-full p-1">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+            </div>
+            <div class="p-6">
+                <div id="modal-desc" class="text-slate-700 leading-relaxed text-base"></div>
+                <div class="mt-6 flex justify-end">
+                    <button onclick="closeModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-medium">閉じる</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
 // ==========================================
-// データセット定義 (解説データを活用)
+// データセット定義
 // ==========================================
 const timelineData = [
   { year: 1775, japan: { label: "安永年間", desc: "江戸時代中期の元号。田沼意次が権勢を振るった。" }, america: { label: "アメリカ独立戦争開始", desc: "13植民地がイギリスからの独立を求めて戦った。" } },
@@ -78,6 +128,7 @@ const causeAndEffectData = [
   { id: 8, cause: "冷戦の終結", effect: "ソ連の崩壊", desc: "東欧革命やゴルバチョフの改革の末、連邦が解体した。" }
 ];
 
+// ユーティリティ: 全イベントリスト
 const getAllEvents = () => {
   const events = [];
   timelineData.forEach(item => {
@@ -91,861 +142,778 @@ const getAllEvents = () => {
 const allEvents = getAllEvents();
 
 // ==========================================
-// 共通: ゲームリザルト画面
+// アプリケーション状態管理
 // ==========================================
-const GameResult = ({ score, totalQuestions, wrongAnswers, onRetryWrong, onBack, gameName }) => {
-  const isPerfect = wrongAnswers.length === 0;
-
-  return (
-    <div className="max-w-2xl mx-auto bg-white rounded-xl shadow-lg p-8 animate-in zoom-in-95">
-      <div className="text-center mb-8">
-        <h2 className="text-2xl font-bold text-slate-800 mb-2">{gameName} - 結果発表</h2>
-        <div className="text-6xl font-black text-indigo-600 mb-4">{score}<span className="text-2xl text-slate-400 font-medium"> / {totalQuestions * 10}点</span></div>
-        
-        {isPerfect ? (
-          <div className="flex items-center justify-center gap-2 text-green-600 font-bold text-xl bg-green-50 py-3 rounded-lg">
-            <Trophy className="w-6 h-6" /> 全問正解！素晴らしい！
-          </div>
-        ) : (
-          <div className="text-slate-600">
-            {totalQuestions}問中 {totalQuestions - wrongAnswers.length}問 正解しました。
-          </div>
-        )}
-      </div>
-
-      {wrongAnswers.length > 0 && (
-        <div className="mb-8">
-          <h3 className="text-lg font-bold text-slate-700 mb-4 flex items-center gap-2">
-            <AlertCircle className="w-5 h-5 text-rose-500" />
-            復習しよう（間違えた問題）
-          </h3>
-          <div className="space-y-4 max-h-96 overflow-y-auto pr-2">
-            {wrongAnswers.map((item, idx) => (
-              <div key={idx} className="bg-rose-50 border border-rose-100 rounded-lg p-4">
-                <div className="font-bold text-rose-900 mb-1">{item.questionText}</div>
-                <div className="text-sm text-slate-600 mb-2">{item.userAnswer ? `あなたの回答: ${item.userAnswer}` : '不正解'}</div>
-                <div className="bg-white p-3 rounded border border-rose-100">
-                  <div className="text-xs font-bold text-green-600 mb-1">正解と解説</div>
-                  <div className="font-medium text-slate-800 mb-1">{item.correctAnswer}</div>
-                  <div className="text-sm text-slate-600">{item.explanation}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="flex flex-col sm:flex-row gap-4 justify-center">
-        {!isPerfect && (
-          <button 
-            onClick={onRetryWrong}
-            className="flex items-center justify-center gap-2 px-6 py-3 bg-indigo-600 text-white rounded-full font-bold hover:bg-indigo-700 transition-colors shadow-lg hover:shadow-indigo-200"
-          >
-            <RefreshCw className="w-5 h-5" /> 間違えた問題だけ解き直す
-          </button>
-        )}
-        <button 
-          onClick={onBack}
-          className="flex items-center justify-center gap-2 px-6 py-3 bg-slate-100 text-slate-700 rounded-full font-bold hover:bg-slate-200 transition-colors"
-        >
-          <Home className="w-5 h-5" /> メニューに戻る
-        </button>
-      </div>
-    </div>
-  );
+const AppState = {
+    view: 'menu', // menu, timeline, game1, game7, game9
+    timeline: {
+        selectedRegions: regionsOrdered.map(r => r.id),
+        searchTerm: '',
+        yearRange: { start: 1750, end: 2025 }
+    },
+    game: {
+        name: '',
+        questions: [],
+        currentIndex: 0,
+        score: 0,
+        wrongAnswers: [],
+        status: 'loading', // loading, playing, feedback, result
+        currentCards: [], // for Game 1
+        userSelected: null, // for Game 7
+        feedbackMsg: '', // for Game 9
+        retryMode: false
+    }
 };
 
 // ==========================================
-// ゲーム 1: タイムライン・ビルダー (改修版)
+// レンダリングロジック (View Controllers)
 // ==========================================
-function GameTimelineBuilder({ onBack, retryQuestions = null }) {
-  // ステート管理
-  const [questions, setQuestions] = useState([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [currentCards, setCurrentCards] = useState([]); // 現在並べ替え中のカード
-  const [gameState, setGameState] = useState('loading'); // loading, playing, feedback, result
-  const [wrongAnswers, setWrongAnswers] = useState([]);
-  const [score, setScore] = useState(0);
 
-  // 問題生成
-  useEffect(() => {
-    let newQuestions = [];
-    if (retryQuestions) {
-      newQuestions = retryQuestions;
-    } else {
-      // 3枚1組の問題を10問作成
-      const all = [...allEvents];
-      for (let i = 0; i < 10; i++) {
-        // ランダムに3枚選ぶ（年代が被らないようにするとベターだが、今回はシンプルに）
-        const shuffled = all.sort(() => 0.5 - Math.random());
-        const selected = shuffled.slice(0, 3).sort((a, b) => a.year - b.year); // 正解順にしておく
-        
-        newQuestions.push({
-          id: i,
-          cards: selected,
-          // 表示用データ
-          questionText: "次の出来事を古い順（上から下）に並べ替えよ"
-        });
-      }
-    }
-    setQuestions(newQuestions);
-    setScore(0);
-    setWrongAnswers([]);
-    setCurrentIndex(0);
-    // 最初の問題をセット
-    if (newQuestions.length > 0) {
-      loadQuestion(newQuestions[0]);
-    }
-  }, [retryQuestions]);
+const appContainer = document.getElementById('app');
 
-  const loadQuestion = (question) => {
-    // カードをシャッフルしてセット
-    const shuffledCards = [...question.cards].sort(() => 0.5 - Math.random());
-    setCurrentCards(shuffledCards);
-    setGameState('playing');
-  };
-
-  const moveCard = (index, direction) => {
-    if (gameState !== 'playing') return;
-    const newCards = [...currentCards];
-    const temp = newCards[index];
-    if (direction === 'up' && index > 0) {
-      newCards[index] = newCards[index - 1];
-      newCards[index - 1] = temp;
-    } else if (direction === 'down' && index < newCards.length - 1) {
-      newCards[index] = newCards[index + 1];
-      newCards[index + 1] = temp;
-    }
-    setCurrentCards(newCards);
-  };
-
-  const checkAnswer = () => {
-    // 正誤判定
-    let isCorrect = true;
-    for (let i = 0; i < currentCards.length - 1; i++) {
-      if (currentCards[i].year > currentCards[i+1].year) {
-        isCorrect = false;
-        break;
-      }
-    }
-
-    const currentQ = questions[currentIndex];
+function render() {
+    // 画面切り替え
+    appContainer.innerHTML = '';
     
-    if (isCorrect) {
-      setScore(s => s + 10);
-    } else {
-      // 間違えた問題を記録
-      const correctAnswerText = currentQ.cards.map(c => `${c.label} (${c.year})`).join(' → ');
-      const userAnswerText = currentCards.map(c => c.label).join(' → ');
-      setWrongAnswers(prev => [...prev, {
-        originalQuestion: currentQ, // 再挑戦用
-        questionText: currentQ.questionText,
-        userAnswer: userAnswerText,
-        correctAnswer: correctAnswerText,
-        explanation: "年号の流れを確認しましょう。"
-      }]);
+    switch (AppState.view) {
+        case 'menu':
+            renderMenu();
+            break;
+        case 'timeline':
+            renderTimeline();
+            break;
+        case 'game1':
+            renderGame1();
+            break;
+        case 'game7':
+            renderGame7();
+            break;
+        case 'game9':
+            renderGame9();
+            break;
     }
-    setGameState('feedback');
-  };
+    // アイコンの再描画
+    lucide.createIcons();
+}
 
-  const nextQuestion = () => {
-    if (currentIndex < questions.length - 1) {
-      setCurrentIndex(prev => prev + 1);
-      loadQuestion(questions[currentIndex + 1]);
-    } else {
-      setGameState('result');
+function setView(viewName) {
+    AppState.view = viewName;
+    
+    // ゲーム初期化処理
+    if (viewName.startsWith('game')) {
+        initGame(viewName);
     }
-  };
+    
+    render();
+}
 
-  const handleRetryWrong = () => {
-    // 間違えた問題データから新しい問題セットを作成
-    const newQs = wrongAnswers.map(w => w.originalQuestion);
-    setQuestions(newQs);
-    setScore(0);
-    setWrongAnswers([]);
-    setCurrentIndex(0);
-    if (newQs.length > 0) loadQuestion(newQs[0]);
-  };
+// ----------------------------------------
+// メニュー画面
+// ----------------------------------------
+function renderMenu() {
+    const html = `
+        <div class="max-w-5xl mx-auto fade-in">
+            <header class="text-center mb-12">
+                <h1 class="text-4xl font-extrabold text-slate-900 mb-4 flex items-center justify-center gap-3">
+                    <i data-lucide="calendar" class="w-10 h-10 text-indigo-600"></i>
+                    歴史総合 学習アプリ
+                </h1>
+                <p class="text-lg text-slate-600">
+                    年表で歴史の流れを掴み、ゲームで知識を定着させよう。
+                </p>
+            </header>
 
-  if (gameState === 'result') {
-    return <GameResult 
-      score={score} 
-      totalQuestions={questions.length} 
-      wrongAnswers={wrongAnswers} 
-      onRetryWrong={handleRetryWrong}
-      onBack={onBack}
-      gameName="タイムライン・ビルダー"
-    />;
-  }
-
-  const currentQ = questions[currentIndex];
-  
-  if (!currentQ) return <div className="p-8 text-center text-slate-500">問題を読み込んでいます...</div>;
-
-  // フィードバック表示時の正解データ（正しい順序）
-  const correctOrderCards = currentQ ? [...currentQ.cards].sort((a,b) => a.year - b.year) : [];
-  const isCorrect = JSON.stringify(currentCards.map(c=>c.label)) === JSON.stringify(correctOrderCards.map(c=>c.label));
-
-  return (
-    <div className="max-w-2xl mx-auto">
-      <div className="bg-white rounded-xl shadow-lg p-6">
-        <div className="flex justify-between items-center mb-4">
-          <div className="flex items-center gap-2">
-            <span className="bg-indigo-100 text-indigo-800 px-3 py-1 rounded-full text-sm font-bold">
-              第 {currentIndex + 1} / {questions.length} 問
-            </span>
-          </div>
-          <button onClick={onBack} className="text-sm text-slate-500 hover:underline">終了</button>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
+                ${menuCard('年表をみる', '日本と世界を横断的に比較。解説付き。', 'book-open', 'border-indigo-100 hover:border-indigo-400 hover:bg-indigo-50', 'timeline')}
+                ${menuCard('タイムライン・ビルダー', '出来事を正しい順番に並べ替えよう (全10問)', 'arrow-down', 'border-blue-100 hover:border-blue-400 hover:bg-blue-50', 'game1')}
+                ${menuCard('コネクト・ヒストリー', '原因と結果のペアを見つけよう (全10問)', 'lightbulb', 'border-rose-100 hover:border-rose-400 hover:bg-rose-50', 'game7')}
+                ${menuCard('ボックス・ソーター', '出来事が起きた世紀を瞬時に判断 (全10問)', 'trophy', 'border-orange-100 hover:border-orange-400 hover:bg-orange-50', 'game9')}
+            </div>
+             <footer class="mt-12 text-center text-slate-400 text-sm">
+                © History Sogo App
+            </footer>
         </div>
-        
-        <h2 className="text-xl font-bold text-slate-800 mb-6 text-center">
-          古い順（上から下）に並べ替えよ
-        </h2>
+    `;
+    appContainer.innerHTML = html;
+}
 
-        {/* カードエリア */}
-        <div className="space-y-3 mb-6">
-          {gameState === 'feedback' ? (
-             // フィードバック表示（正解と解説）
-             <div className="space-y-4 animate-in fade-in">
-               <div className={`p-4 rounded-lg text-center font-bold text-lg ${isCorrect ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                 {isCorrect ? '正解！' : '残念... 正しい順序はこちら'}
+function menuCard(title, desc, icon, colorClass, targetView) {
+    return `
+        <button onclick="setView('${targetView}')" 
+            class="flex flex-col items-center p-8 rounded-2xl border-2 transition-all hover:scale-105 hover:shadow-xl bg-white ${colorClass} w-full text-left">
+            <div class="p-4 rounded-full bg-white/50 mb-4 shadow-sm">
+                <i data-lucide="${icon}" class="w-10 h-10"></i>
+            </div>
+            <h3 class="text-xl font-bold mb-2 text-slate-800 text-center w-full">${title}</h3>
+            <p class="text-sm text-slate-500 text-center w-full">${desc}</p>
+        </button>
+    `;
+}
+
+// ----------------------------------------
+// 年表画面
+// ----------------------------------------
+function renderTimeline() {
+    // データのフィルタリング
+    const filteredData = timelineData.filter(item => {
+        const inRange = item.year >= AppState.timeline.yearRange.start && item.year <= AppState.timeline.yearRange.end;
+        const matchesSearch = AppState.timeline.searchTerm === '' || Object.values(item).some(val => {
+            if (typeof val === 'object' && val !== null && val.label) {
+                return val.label.toLowerCase().includes(AppState.timeline.searchTerm.toLowerCase()) || 
+                       (val.desc && val.desc.toLowerCase().includes(AppState.timeline.searchTerm.toLowerCase()));
+            }
+            return false;
+        });
+        const hasData = AppState.timeline.selectedRegions.some(r => item[r]) || item.japan;
+        return inRange && matchesSearch && hasData;
+    }).sort((a, b) => a.year - b.year);
+
+    // HTML構築
+    let tableRows = '';
+    if (filteredData.length > 0) {
+        tableRows = filteredData.map(row => {
+            const japanCell = row.japan ? 
+                `<button onclick='openModal(${JSON.stringify(row.japan).replace(/'/g, "&#39;")})' class="w-full text-left bg-indigo-50 hover:bg-indigo-100 text-indigo-900 px-3 py-2 rounded-lg border border-indigo-100 text-xs font-bold transition-all">${row.japan.label}</button>` : '';
+            
+            let regionCells = regionsOrdered
+                .filter(r => AppState.timeline.selectedRegions.includes(r.id))
+                .map(region => {
+                    return `<td class="p-2 border-r border-slate-100 align-top">
+                        ${row[region.id] ? 
+                            `<button onclick='openModal(${JSON.stringify(row[region.id]).replace(/'/g, "&#39;")})' class="w-full text-left px-3 py-2 rounded-lg border text-xs font-bold transition-all ${region.color}">${row[region.id].label}</button>` 
+                            : ''}
+                    </td>`;
+                }).join('');
+
+            return `
+                <tr class="hover:bg-slate-50 border-b border-slate-100">
+                    <td class="sticky left-0 z-10 bg-slate-50 p-3 text-center font-bold text-slate-500 border-r border-slate-200 text-sm">${row.year}</td>
+                    <td class="sticky left-20 z-10 bg-white p-2 border-r border-slate-200 align-top">${japanCell}</td>
+                    ${regionCells}
+                </tr>
+            `;
+        }).join('');
+    } else {
+        tableRows = `<tr><td colspan="10" class="p-12 text-center text-slate-500">データがありません</td></tr>`;
+    }
+
+    const headerRegions = regionsOrdered
+        .filter(r => AppState.timeline.selectedRegions.includes(r.id))
+        .map(r => `<th class="p-3 min-w-[180px] font-bold border-r border-slate-600">${r.label}</th>`)
+        .join('');
+
+    const regionButtons = regionsOrdered.map(region => {
+        const isSelected = AppState.timeline.selectedRegions.includes(region.id);
+        const colorClass = isSelected ? `${region.color.replace('bg-', 'bg-opacity-100 ')} border-opacity-100` : 'bg-white border-slate-200 text-slate-400';
+        const icon = isSelected ? 'check-circle-2' : 'circle';
+        return `
+            <button onclick="toggleRegion('${region.id}')" 
+                class="px-3 py-1.5 rounded-full border-2 transition-all flex items-center gap-1 text-xs font-bold ${colorClass}">
+                <i data-lucide="${icon}" class="w-3 h-3"></i>
+                ${region.label}
+            </button>
+        `;
+    }).join('');
+
+    const html = `
+        <div class="relative fade-in">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-slate-800 flex items-center gap-2">
+                    <i data-lucide="calendar" class="w-6 h-6"></i> 歴史年表
+                </h2>
+                <button onclick="setView('menu')" class="flex items-center gap-2 px-4 py-2 bg-slate-200 hover:bg-slate-300 rounded-lg text-slate-700 font-medium transition-colors">
+                    <i data-lucide="home" class="w-4 h-4"></i> メニューへ
+                </button>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 mb-6 space-y-4">
+                <div>
+                    <div class="flex items-center gap-2 mb-2 text-sm font-semibold text-slate-500 uppercase">
+                        <i data-lucide="map" class="w-4 h-4"></i> 地域選択
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <div class="px-3 py-1.5 rounded-full bg-indigo-100 text-indigo-800 border-2 border-indigo-200 font-bold text-xs flex items-center gap-1 cursor-default">
+                            <i data-lucide="check-circle-2" class="w-3 h-3"></i> 日本
+                        </div>
+                        ${regionButtons}
+                    </div>
+                </div>
+                
+                <div class="flex gap-4 flex-wrap">
+                    <div class="flex-1 min-w-[200px]">
+                        <div class="relative">
+                            <i data-lucide="search" class="w-4 h-4 absolute left-3 top-3 text-slate-400"></i>
+                            <input type="text" placeholder="キーワード検索..." 
+                                class="w-full pl-9 pr-4 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none"
+                                value="${AppState.timeline.searchTerm}"
+                                oninput="updateSearch(this.value)">
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <select class="px-3 py-2 rounded-lg border border-slate-300 bg-white" onchange="updateYearRange('start', this.value)">
+                            ${[1700, 1800, 1850, 1900, 1950, 2000].map(y => `<option value="${y}" ${AppState.timeline.yearRange.start == y ? 'selected' : ''}>${y}</option>`).join('')}
+                        </select>
+                        <span class="text-slate-400">~</span>
+                        <select class="px-3 py-2 rounded-lg border border-slate-300 bg-white" onchange="updateYearRange('end', this.value)">
+                             ${[1800, 1900, 1950, 2000, 2025].map(y => `<option value="${y}" ${AppState.timeline.yearRange.end == y ? 'selected' : ''}>${y}</option>`).join('')}
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto bg-white rounded-xl shadow-lg border border-slate-200">
+                <table class="w-full text-left border-collapse min-w-max">
+                    <thead>
+                        <tr class="bg-slate-800 text-white">
+                            <th class="sticky left-0 z-20 bg-slate-800 p-3 w-20 text-center font-bold border-r border-slate-600">年</th>
+                            <th class="sticky left-20 z-20 bg-indigo-900 p-3 w-[180px] font-bold border-r border-indigo-700">日本</th>
+                            ${headerRegions}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${tableRows}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    `;
+    appContainer.innerHTML = html;
+}
+
+// ----------------------------------------
+// 年表インタラクション
+// ----------------------------------------
+function toggleRegion(regionId) {
+    const list = AppState.timeline.selectedRegions;
+    if (list.includes(regionId)) {
+        AppState.timeline.selectedRegions = list.filter(id => id !== regionId);
+    } else {
+        AppState.timeline.selectedRegions.push(regionId);
+    }
+    renderTimeline();
+    lucide.createIcons();
+}
+
+function updateSearch(val) {
+    AppState.timeline.searchTerm = val;
+    // フォーカス維持のため、全体再描画ではなくテーブルのみ更新が理想だが、
+    // ここでは簡易的に全体再描画し、後でフォーカスを戻す処理を入れるか、
+    // ユーザー体験のためにこのままにする（oninputなので入力ごとに再描画される）
+    // Vanilla JSでDOM差分更新なしだと入力フォーカスが外れるため、
+    // 検索ボックスだけ再描画しないようにするか、単純にrenderTimelineを呼んで
+    // focusをセットしなおす。
+    renderTimeline();
+    lucide.createIcons();
+    // フォーカス復帰
+    const input = document.querySelector('input[type="text"]');
+    if(input) {
+        input.focus();
+        // カーソル位置を末尾に
+        const len = input.value.length;
+        input.setSelectionRange(len, len);
+    }
+}
+
+function updateYearRange(type, val) {
+    AppState.timeline.yearRange[type] = Number(val);
+    renderTimeline();
+    lucide.createIcons();
+}
+
+// ----------------------------------------
+// ゲーム共通処理
+// ----------------------------------------
+function initGame(gameView) {
+    const isRetry = AppState.game.retryMode;
+    let newQuestions = [];
+
+    if (isRetry) {
+        // 間違えた問題から復元
+        newQuestions = AppState.game.wrongAnswers.map(w => w.originalQuestion);
+    } else {
+        // 新規作成
+        if (gameView === 'game1') {
+            const all = [...allEvents];
+            for (let i = 0; i < 10; i++) {
+                const shuffled = all.sort(() => 0.5 - Math.random());
+                const selected = shuffled.slice(0, 3).sort((a, b) => a.year - b.year);
+                newQuestions.push({
+                    id: i,
+                    cards: selected,
+                    questionText: "次の出来事を古い順（上から下）に並べ替えよ"
+                });
+            }
+        } else if (gameView === 'game7') {
+             const pool = [...causeAndEffectData];
+             for (let i = 0; i < 10; i++) {
+                const item = pool[i % pool.length];
+                const others = causeAndEffectData.filter(d => d.id !== item.id).map(d => d.effect).sort(() => 0.5 - Math.random()).slice(0, 3);
+                const opts = [item.effect, ...others].sort(() => 0.5 - Math.random());
+                newQuestions.push({
+                    ...item,
+                    options: opts,
+                    questionText: `「${item.cause}」が原因となって起きた出来事は？`
+                });
+             }
+             newQuestions.sort(() => 0.5 - Math.random());
+        } else if (gameView === 'game9') {
+            const validEvents = allEvents.filter(e => e.year >= 1701 && e.year <= 2025);
+            const shuffled = [...validEvents].sort(() => 0.5 - Math.random());
+            newQuestions = shuffled.slice(0, 10).map(e => ({
+                ...e,
+                questionText: `「${e.label}」は何世紀（いつ頃）の出来事？`
+            }));
+        }
+    }
+
+    // Game State Reset
+    AppState.game.name = gameView === 'game1' ? 'タイムライン・ビルダー' : 
+                         gameView === 'game7' ? 'コネクト・ヒストリー' : 'ボックス・ソーター';
+    AppState.game.questions = newQuestions;
+    AppState.game.currentIndex = 0;
+    AppState.game.score = 0;
+    AppState.game.wrongAnswers = [];
+    AppState.game.status = 'playing';
+    AppState.game.feedbackMsg = '';
+    AppState.game.userSelected = null;
+    AppState.game.retryMode = false; // Reset retry flag
+
+    // Individual Game Setup
+    if (newQuestions.length > 0) {
+        if (gameView === 'game1') {
+            loadGame1Question();
+        }
+    }
+}
+
+function handleRetryWrong() {
+    AppState.game.retryMode = true;
+    initGame(AppState.view);
+    render();
+}
+
+function nextQuestion() {
+    if (AppState.game.currentIndex < AppState.game.questions.length - 1) {
+        AppState.game.currentIndex++;
+        AppState.game.status = 'playing';
+        AppState.game.feedbackMsg = '';
+        AppState.game.userSelected = null;
+        
+        if (AppState.view === 'game1') loadGame1Question();
+
+    } else {
+        AppState.game.status = 'result';
+    }
+    render();
+}
+
+function renderGameResult() {
+    const { score, questions, wrongAnswers, name } = AppState.game;
+    const isPerfect = wrongAnswers.length === 0;
+
+    let wrongListHtml = '';
+    if (wrongAnswers.length > 0) {
+        const items = wrongAnswers.map(item => `
+            <div class="bg-rose-50 border border-rose-100 rounded-lg p-4">
+                <div class="font-bold text-rose-900 mb-1">${item.questionText}</div>
+                <div class="text-sm text-slate-600 mb-2">あなたの回答: ${item.userAnswer || '不正解'}</div>
+                <div class="bg-white p-3 rounded border border-rose-100">
+                    <div class="text-xs font-bold text-green-600 mb-1">正解と解説</div>
+                    <div class="font-medium text-slate-800 mb-1">${item.correctAnswer}</div>
+                    <div class="text-sm text-slate-600">${item.explanation}</div>
+                </div>
+            </div>
+        `).join('');
+        wrongListHtml = `
+            <div class="mb-8 text-left">
+                <h3 class="text-lg font-bold text-slate-700 mb-4 flex items-center gap-2">
+                    <i data-lucide="alert-circle" class="w-5 h-5 text-rose-500"></i>
+                    復習しよう（間違えた問題）
+                </h3>
+                <div class="space-y-4 max-h-96 overflow-y-auto pr-2">${items}</div>
+            </div>
+        `;
+    }
+
+    return `
+        <div class="max-w-2xl mx-auto bg-white rounded-xl shadow-lg p-8 fade-in">
+            <div class="text-center mb-8">
+                <h2 class="text-2xl font-bold text-slate-800 mb-2">${name} - 結果発表</h2>
+                <div class="text-6xl font-black text-indigo-600 mb-4">${score}<span class="text-2xl text-slate-400 font-medium"> / ${questions.length * 10}点</span></div>
+                ${isPerfect ? `
+                <div class="flex items-center justify-center gap-2 text-green-600 font-bold text-xl bg-green-50 py-3 rounded-lg">
+                    <i data-lucide="trophy" class="w-6 h-6"></i> 全問正解！素晴らしい！
+                </div>` : `
+                <div class="text-slate-600">${questions.length}問中 ${questions.length - wrongAnswers.length}問 正解しました。</div>
+                `}
+            </div>
+
+            ${wrongListHtml}
+
+            <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                ${!isPerfect ? `
+                <button onclick="handleRetryWrong()" 
+                    class="flex items-center justify-center gap-2 px-6 py-3 bg-indigo-600 text-white rounded-full font-bold hover:bg-indigo-700 transition-colors shadow-lg hover:shadow-indigo-200">
+                    <i data-lucide="refresh-cw" class="w-5 h-5"></i> 間違えた問題だけ解き直す
+                </button>` : ''}
+                <button onclick="setView('menu')" 
+                    class="flex items-center justify-center gap-2 px-6 py-3 bg-slate-100 text-slate-700 rounded-full font-bold hover:bg-slate-200 transition-colors">
+                    <i data-lucide="home" class="w-5 h-5"></i> メニューに戻る
+                </button>
+            </div>
+        </div>
+    `;
+}
+
+// ----------------------------------------
+// Game 1: タイムライン・ビルダー
+// ----------------------------------------
+function loadGame1Question() {
+    const q = AppState.game.questions[AppState.game.currentIndex];
+    // シャッフルしてセット
+    AppState.game.currentCards = [...q.cards].sort(() => 0.5 - Math.random());
+}
+
+function game1MoveCard(index, direction) {
+    const cards = AppState.game.currentCards;
+    if (direction === 'up' && index > 0) {
+        [cards[index], cards[index - 1]] = [cards[index - 1], cards[index]];
+    } else if (direction === 'down' && index < cards.length - 1) {
+        [cards[index], cards[index + 1]] = [cards[index + 1], cards[index]];
+    }
+    render();
+}
+
+function game1CheckAnswer() {
+    const cards = AppState.game.currentCards;
+    let isCorrect = true;
+    for (let i = 0; i < cards.length - 1; i++) {
+        if (cards[i].year > cards[i+1].year) {
+            isCorrect = false;
+            break;
+        }
+    }
+    
+    const currentQ = AppState.game.questions[AppState.game.currentIndex];
+    if (isCorrect) {
+        AppState.game.score += 10;
+    } else {
+        const correctAnswerText = currentQ.cards.map(c => `${c.label} (${c.year})`).join(' → ');
+        const userAnswerText = cards.map(c => c.label).join(' → ');
+        AppState.game.wrongAnswers.push({
+            originalQuestion: currentQ,
+            questionText: currentQ.questionText,
+            userAnswer: userAnswerText,
+            correctAnswer: correctAnswerText,
+            explanation: "年号の流れを確認しましょう。"
+        });
+    }
+    AppState.game.status = 'feedback';
+    AppState.game.isCorrectLast = isCorrect;
+    render();
+}
+
+function renderGame1() {
+    if (AppState.game.status === 'result') {
+        appContainer.innerHTML = renderGameResult();
+        return;
+    }
+
+    const q = AppState.game.questions[AppState.game.currentIndex];
+    if (!q) return;
+
+    let content = '';
+
+    if (AppState.game.status === 'feedback') {
+        const correctOrder = [...q.cards].sort((a,b) => a.year - b.year);
+        const isCorrect = AppState.game.isCorrectLast;
+        content = `
+             <div class="space-y-4 fade-in">
+               <div class="p-4 rounded-lg text-center font-bold text-lg ${isCorrect ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">
+                 ${isCorrect ? '正解！' : '残念... 正しい順序はこちら'}
                </div>
-               <div className="border-l-4 border-indigo-500 pl-4 space-y-4">
-                 {correctOrderCards.map((card, idx) => (
-                   <div key={idx} className="relative pb-4 last:pb-0">
-                     <div className="font-bold text-slate-800 flex items-center gap-2">
-                       <span className="bg-slate-200 text-slate-600 w-6 h-6 rounded-full flex items-center justify-center text-xs">{idx+1}</span>
-                       {card.year}年: {card.label}
+               <div class="border-l-4 border-indigo-500 pl-4 space-y-4 text-left">
+                 ${correctOrder.map((card, idx) => `
+                   <div class="relative pb-4 last:pb-0">
+                     <div class="font-bold text-slate-800 flex items-center gap-2">
+                       <span class="bg-slate-200 text-slate-600 w-6 h-6 rounded-full flex items-center justify-center text-xs">${idx+1}</span>
+                       ${card.year}年: ${card.label}
                      </div>
-                     <div className="text-sm text-slate-600 mt-1 pl-8">{card.desc}</div>
+                     <div class="text-sm text-slate-600 mt-1 pl-8">${card.desc}</div>
                    </div>
-                 ))}
+                 `).join('')}
                </div>
-               <button onClick={nextQuestion} className="w-full py-3 bg-indigo-600 text-white rounded-lg font-bold hover:bg-indigo-700 mt-4">
+               <button onclick="nextQuestion()" class="w-full py-3 bg-indigo-600 text-white rounded-lg font-bold hover:bg-indigo-700 mt-4">
                  次へ進む
                </button>
              </div>
-          ) : (
-            // プレイ画面
-            <>
-              {currentCards.map((card, index) => (
-                <div key={`${card.label}-${index}`} className="flex items-center gap-3 p-4 rounded-lg border-2 border-slate-200 bg-white shadow-sm transition-all hover:border-indigo-300">
-                  <div className="flex flex-col gap-1">
-                    <button 
-                      onClick={() => moveCard(index, 'up')}
-                      disabled={index === 0}
-                      className="p-1 hover:bg-slate-100 rounded disabled:opacity-30 text-slate-500"
-                    >
-                      <ArrowUp className="w-5 h-5" />
+        `;
+    } else {
+        content = `
+            <div class="space-y-3 mb-6">
+                ${AppState.game.currentCards.map((card, index) => `
+                <div class="flex items-center gap-3 p-4 rounded-lg border-2 border-slate-200 bg-white shadow-sm transition-all hover:border-indigo-300">
+                  <div class="flex flex-col gap-1">
+                    <button onclick="game1MoveCard(${index}, 'up')" ${index === 0 ? 'disabled' : ''} class="p-1 hover:bg-slate-100 rounded disabled:opacity-30 text-slate-500">
+                      <i data-lucide="arrow-up" class="w-5 h-5"></i>
                     </button>
-                    <button 
-                      onClick={() => moveCard(index, 'down')}
-                      disabled={index === currentCards.length - 1}
-                      className="p-1 hover:bg-slate-100 rounded disabled:opacity-30 text-slate-500"
-                    >
-                      <ArrowDown className="w-5 h-5" />
+                    <button onclick="game1MoveCard(${index}, 'down')" ${index === AppState.game.currentCards.length - 1 ? 'disabled' : ''} class="p-1 hover:bg-slate-100 rounded disabled:opacity-30 text-slate-500">
+                      <i data-lucide="arrow-down" class="w-5 h-5"></i>
                     </button>
                   </div>
-                  <div className="flex-1">
-                    <div className="font-bold text-slate-800 text-lg">{card.label}</div>
-                    <div className="text-xs text-slate-500 font-bold px-2 py-0.5 bg-slate-100 rounded inline-block mt-1">{card.region}</div>
+                  <div class="flex-1 text-left">
+                    <div class="font-bold text-slate-800 text-lg">${card.label}</div>
+                    <div class="text-xs text-slate-500 font-bold px-2 py-0.5 bg-slate-100 rounded inline-block mt-1">${card.region}</div>
                   </div>
                 </div>
-              ))}
-              <div className="mt-6 text-center">
-                <button 
-                  onClick={checkAnswer}
-                  className="px-8 py-3 bg-indigo-600 text-white rounded-full font-bold hover:bg-indigo-700 transition-colors shadow-md w-full sm:w-auto"
-                >
-                  決定する
-                </button>
-              </div>
-            </>
-          )}
+                `).join('')}
+                <div class="mt-6 text-center">
+                    <button onclick="game1CheckAnswer()" class="px-8 py-3 bg-indigo-600 text-white rounded-full font-bold hover:bg-indigo-700 transition-colors shadow-md w-full sm:w-auto">
+                        決定する
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+
+    const html = `
+        <div class="max-w-2xl mx-auto">
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <span class="bg-indigo-100 text-indigo-800 px-3 py-1 rounded-full text-sm font-bold">
+                        第 ${AppState.game.currentIndex + 1} / ${AppState.game.questions.length} 問
+                    </span>
+                    <button onclick="setView('menu')" class="text-sm text-slate-500 hover:underline">終了</button>
+                </div>
+                <h2 class="text-xl font-bold text-slate-800 mb-6 text-center">古い順（上から下）に並べ替えよ</h2>
+                ${content}
+            </div>
         </div>
-      </div>
-    </div>
-  );
+    `;
+    appContainer.innerHTML = html;
 }
 
-// ==========================================
-// ゲーム 7: コネクト・ヒストリー (改修版)
-// ==========================================
-function GameConnectHistory({ onBack, retryQuestions = null }) {
-  const [questions, setQuestions] = useState([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [gameState, setGameState] = useState('loading'); 
-  const [score, setScore] = useState(0);
-  const [wrongAnswers, setWrongAnswers] = useState([]);
-  
-  // 現在の選択肢
-  const [currentOptions, setCurrentOptions] = useState([]);
-  // ユーザーの選択（フィードバック用）
-  const [userSelected, setUserSelected] = useState(null);
-
-  useEffect(() => {
-    let newQs = [];
-    if (retryQuestions) {
-      newQs = retryQuestions;
-    } else {
-      // ランダムに10問選出（足りなければ繰り返し）
-      const pool = [...causeAndEffectData];
-      for (let i = 0; i < 10; i++) {
-        const item = pool[i % pool.length]; // データが少ない場合はループ
-        // ダミー選択肢生成
-        const others = causeAndEffectData.filter(d => d.id !== item.id).map(d => d.effect).sort(() => 0.5 - Math.random()).slice(0, 3);
-        const opts = [item.effect, ...others].sort(() => 0.5 - Math.random());
-        
-        newQs.push({
-          ...item,
-          options: opts,
-          questionText: `「${item.cause}」が原因となって起きた出来事は？`
-        });
-      }
-      // 全体をシャッフルしておく
-      newQs.sort(() => 0.5 - Math.random());
-    }
+// ----------------------------------------
+// Game 7: コネクト・ヒストリー
+// ----------------------------------------
+function game7Select(selected) {
+    if (AppState.game.status !== 'playing') return;
     
-    setQuestions(newQs);
-    setScore(0);
-    setWrongAnswers([]);
-    setCurrentIndex(0);
-    if (newQs.length > 0) {
-      setCurrentOptions(newQs[0].options);
-      setGameState('playing');
-    }
-  }, [retryQuestions]);
-
-  const handleSelect = (selected) => {
-    if (gameState !== 'playing') return;
-    
-    setUserSelected(selected);
-    const currentQ = questions[currentIndex];
+    AppState.game.userSelected = selected;
+    const currentQ = AppState.game.questions[AppState.game.currentIndex];
     const isCorrect = selected === currentQ.effect;
 
     if (isCorrect) {
-      setScore(s => s + 10);
+        AppState.game.score += 10;
     } else {
-      setWrongAnswers(prev => [...prev, {
-        originalQuestion: currentQ,
-        questionText: currentQ.questionText,
-        userAnswer: selected,
-        correctAnswer: currentQ.effect,
-        explanation: currentQ.desc
-      }]);
+        AppState.game.wrongAnswers.push({
+            originalQuestion: currentQ,
+            questionText: currentQ.questionText,
+            userAnswer: selected,
+            correctAnswer: currentQ.effect,
+            explanation: currentQ.desc
+        });
     }
-    setGameState('feedback');
-  };
-
-  const nextQuestion = () => {
-    setUserSelected(null);
-    if (currentIndex < questions.length - 1) {
-      const nextQ = questions[currentIndex + 1];
-      setCurrentOptions(nextQ.options);
-      setCurrentIndex(prev => prev + 1);
-      setGameState('playing');
-    } else {
-      setGameState('result');
-    }
-  };
-
-  const handleRetryWrong = () => {
-    // 選択肢は再シャッフルしてセット
-    const newQs = wrongAnswers.map(w => {
-      const q = w.originalQuestion;
-      const others = causeAndEffectData.filter(d => d.id !== q.id).map(d => d.effect).sort(() => 0.5 - Math.random()).slice(0, 3);
-      const opts = [q.effect, ...others].sort(() => 0.5 - Math.random());
-      return { ...q, options: opts };
-    });
-    setQuestions(newQs);
-    setScore(0);
-    setWrongAnswers([]);
-    setCurrentIndex(0);
-    if (newQs.length > 0) {
-      setCurrentOptions(newQs[0].options);
-      setGameState('playing');
-    }
-  };
-
-  if (gameState === 'result') {
-    return <GameResult 
-      score={score} 
-      totalQuestions={questions.length} 
-      wrongAnswers={wrongAnswers} 
-      onRetryWrong={handleRetryWrong}
-      onBack={onBack}
-      gameName="コネクト・ヒストリー"
-    />;
-  }
-
-  const currentQ = questions[currentIndex];
-  
-  if (!currentQ) return <div className="p-8 text-center text-slate-500">問題を読み込んでいます...</div>;
-
-  const isCorrect = userSelected === currentQ.effect;
-
-  return (
-    <div className="max-w-2xl mx-auto">
-      <div className="bg-white rounded-xl shadow-lg p-6">
-        <div className="flex justify-between items-center mb-6">
-          <div className="bg-rose-100 text-rose-800 px-3 py-1 rounded-full text-sm font-bold">
-            第 {currentIndex + 1} / {questions.length} 問
-          </div>
-          <button onClick={onBack} className="text-sm text-slate-500 hover:underline">終了</button>
-        </div>
-
-        <div className="mb-8 text-center">
-          <div className="text-sm text-slate-500 mb-2">この出来事が「原因」となって起きたのは？</div>
-          <div className="inline-block px-6 py-4 bg-rose-50 border-2 border-rose-100 rounded-xl text-xl font-bold text-rose-900 shadow-sm w-full md:w-auto">
-            {currentQ.cause}
-          </div>
-          <div className="my-4 text-slate-400">⬇️</div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 mb-6">
-          {currentOptions.map((option, idx) => {
-            // フィードバック時のスタイル判定
-            let styleClass = "hover:bg-slate-50 border-slate-200 text-slate-700";
-            if (gameState === 'feedback') {
-               if (option === currentQ.effect) styleClass = "bg-green-100 border-green-500 text-green-900 font-bold"; // 正解
-               else if (option === userSelected) styleClass = "bg-red-100 border-red-500 text-red-900"; // 不正解の選択
-               else styleClass = "opacity-40 border-slate-100"; // 関係ない選択肢
-            }
-
-            return (
-              <button
-                key={idx}
-                onClick={() => handleSelect(option)}
-                disabled={gameState !== 'playing'}
-                className={`p-4 rounded-lg border-2 text-left transition-all ${styleClass}`}
-              >
-                <div className="flex items-center justify-between">
-                  <span>{option}</span>
-                  {gameState === 'feedback' && option === currentQ.effect && <CheckCircle2 className="w-5 h-5 text-green-600" />}
-                  {gameState === 'feedback' && option === userSelected && option !== currentQ.effect && <X className="w-5 h-5 text-red-500" />}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {gameState === 'feedback' && (
-          <div className="bg-slate-50 p-4 rounded-lg border border-slate-200 animate-in fade-in">
-            <div className={`font-bold text-lg mb-2 ${isCorrect ? 'text-green-600' : 'text-red-600'}`}>
-              {isCorrect ? '正解！' : '残念...'}
-            </div>
-            <div className="text-slate-800 font-medium mb-2">解説</div>
-            <p className="text-slate-600 mb-4 text-sm leading-relaxed">{currentQ.desc}</p>
-            <button 
-              onClick={nextQuestion}
-              className="w-full py-3 bg-indigo-600 text-white rounded-lg font-bold hover:bg-indigo-700 transition-colors"
-            >
-              次の問題へ
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
+    AppState.game.status = 'feedback';
+    AppState.game.isCorrectLast = isCorrect;
+    render();
 }
 
-// ==========================================
-// ゲーム 9: ボックス・ソーター (改修版)
-// ==========================================
-function GameBoxSorter({ onBack, retryQuestions = null }) {
-  const [questions, setQuestions] = useState([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [gameState, setGameState] = useState('loading');
-  const [score, setScore] = useState(0);
-  const [wrongAnswers, setWrongAnswers] = useState([]);
-  const [feedbackMsg, setFeedbackMsg] = useState('');
+function renderGame7() {
+    if (AppState.game.status === 'result') {
+        appContainer.innerHTML = renderGameResult();
+        return;
+    }
+    const q = AppState.game.questions[AppState.game.currentIndex];
+    if (!q) return;
 
-  // 時代区分定義
-  const boxes = [
+    const optionsHtml = q.options.map(option => {
+        let styleClass = "hover:bg-slate-50 border-slate-200 text-slate-700";
+        let icon = '';
+        
+        if (AppState.game.status === 'feedback') {
+            if (option === q.effect) {
+                styleClass = "bg-green-100 border-green-500 text-green-900 font-bold";
+                icon = '<i data-lucide="check-circle-2" class="w-5 h-5 text-green-600"></i>';
+            } else if (option === AppState.game.userSelected) {
+                styleClass = "bg-red-100 border-red-500 text-red-900";
+                icon = '<i data-lucide="x" class="w-5 h-5 text-red-500"></i>';
+            } else {
+                styleClass = "opacity-40 border-slate-100";
+            }
+        }
+        
+        return `
+            <button onclick="game7Select('${option}')" ${AppState.game.status !== 'playing' ? 'disabled' : ''}
+                class="p-4 rounded-lg border-2 text-left transition-all ${styleClass} w-full">
+                <div class="flex items-center justify-between">
+                    <span>${option}</span>
+                    ${icon}
+                </div>
+            </button>
+        `;
+    }).join('');
+
+    let feedbackHtml = '';
+    if (AppState.game.status === 'feedback') {
+        const isCorrect = AppState.game.isCorrectLast;
+        feedbackHtml = `
+            <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 fade-in mt-6">
+                <div class="font-bold text-lg mb-2 ${isCorrect ? 'text-green-600' : 'text-red-600'}">
+                    ${isCorrect ? '正解！' : '残念...'}
+                </div>
+                <div class="text-slate-800 font-medium mb-2">解説</div>
+                <p class="text-slate-600 mb-4 text-sm leading-relaxed">${q.desc}</p>
+                <button onclick="nextQuestion()" class="w-full py-3 bg-indigo-600 text-white rounded-lg font-bold hover:bg-indigo-700 transition-colors">
+                    次の問題へ
+                </button>
+            </div>
+        `;
+    }
+
+    const html = `
+        <div class="max-w-2xl mx-auto">
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <div class="bg-rose-100 text-rose-800 px-3 py-1 rounded-full text-sm font-bold">
+                        第 ${AppState.game.currentIndex + 1} / ${AppState.game.questions.length} 問
+                    </div>
+                    <button onclick="setView('menu')" class="text-sm text-slate-500 hover:underline">終了</button>
+                </div>
+
+                <div class="mb-8 text-center">
+                    <div class="text-sm text-slate-500 mb-2">この出来事が「原因」となって起きたのは？</div>
+                    <div class="inline-block px-6 py-4 bg-rose-50 border-2 border-rose-100 rounded-xl text-xl font-bold text-rose-900 shadow-sm w-full md:w-auto">
+                        ${q.cause}
+                    </div>
+                    <div class="my-4 text-slate-400">⬇️</div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-3 mb-6">
+                    ${optionsHtml}
+                </div>
+                ${feedbackHtml}
+            </div>
+        </div>
+    `;
+    appContainer.innerHTML = html;
+}
+
+// ----------------------------------------
+// Game 9: ボックス・ソーター
+// ----------------------------------------
+const game9Boxes = [
     { id: '18c', label: '18世紀', range: [1701, 1800] },
     { id: '19c_early', label: '19世紀前半', range: [1801, 1850] },
     { id: '19c_late', label: '19世紀後半', range: [1851, 1900] },
     { id: '20c', label: '20世紀以降', range: [1901, 2025] },
-  ];
+];
 
-  useEffect(() => {
-    let newQs = [];
-    if (retryQuestions) {
-      newQs = retryQuestions;
-    } else {
-      // 10問ランダム抽出
-      const validEvents = allEvents.filter(e => e.year >= 1701 && e.year <= 2025);
-      const shuffled = [...validEvents].sort(() => 0.5 - Math.random());
-      newQs = shuffled.slice(0, 10).map(e => ({
-        ...e,
-        questionText: `「${e.label}」は何世紀（いつ頃）の出来事？`
-      }));
-    }
-    setQuestions(newQs);
-    setScore(0);
-    setWrongAnswers([]);
-    setCurrentIndex(0);
-    if (newQs.length > 0) setGameState('playing');
-  }, [retryQuestions]);
+function game9Sort(boxIndex) {
+    if (AppState.game.status !== 'playing') return;
 
-  const handleSort = (box) => {
-    if (gameState !== 'playing') return;
-
-    const currentQ = questions[currentIndex];
+    const box = game9Boxes[boxIndex];
+    const currentQ = AppState.game.questions[AppState.game.currentIndex];
     const isCorrect = currentQ.year >= box.range[0] && currentQ.year <= box.range[1];
     
-    // 正解の箱を探す（解説表示用）
-    const correctBox = boxes.find(b => currentQ.year >= b.range[0] && currentQ.year <= b.range[1]);
+    const correctBox = game9Boxes.find(b => currentQ.year >= b.range[0] && currentQ.year <= b.range[1]);
 
     if (isCorrect) {
-      setScore(s => s + 10);
-      setFeedbackMsg(`正解！ ${currentQ.year}年の出来事です。`);
+        AppState.game.score += 10;
+        AppState.game.feedbackMsg = `正解！ ${currentQ.year}年の出来事です。`;
     } else {
-      setFeedbackMsg(`不正解... 正解は「${correctBox.label}」(${currentQ.year}年) です。`);
-      setWrongAnswers(prev => [...prev, {
-        originalQuestion: currentQ,
-        questionText: currentQ.questionText,
-        userAnswer: box.label,
-        correctAnswer: `${correctBox.label} (${currentQ.year}年)`,
-        explanation: currentQ.desc
-      }]);
+        AppState.game.feedbackMsg = `不正解... 正解は「${correctBox.label}」(${currentQ.year}年) です。`;
+        AppState.game.wrongAnswers.push({
+            originalQuestion: currentQ,
+            questionText: currentQ.questionText,
+            userAnswer: box.label,
+            correctAnswer: `${correctBox.label} (${currentQ.year}年)`,
+            explanation: currentQ.desc
+        });
     }
-    setGameState('feedback');
-  };
+    AppState.game.status = 'feedback';
+    render();
+}
 
-  const nextQuestion = () => {
-    if (currentIndex < questions.length - 1) {
-      setCurrentIndex(prev => prev + 1);
-      setGameState('playing');
-      setFeedbackMsg('');
-    } else {
-      setGameState('result');
+function renderGame9() {
+    if (AppState.game.status === 'result') {
+        appContainer.innerHTML = renderGameResult();
+        return;
     }
-  };
+    const q = AppState.game.questions[AppState.game.currentIndex];
+    if (!q) return;
 
-  const handleRetryWrong = () => {
-    const newQs = wrongAnswers.map(w => w.originalQuestion);
-    setQuestions(newQs);
-    setScore(0);
-    setWrongAnswers([]);
-    setCurrentIndex(0);
-    setFeedbackMsg('');
-    setGameState('playing');
-  };
-
-  if (gameState === 'result') {
-    return <GameResult 
-      score={score} 
-      totalQuestions={questions.length} 
-      wrongAnswers={wrongAnswers} 
-      onRetryWrong={handleRetryWrong}
-      onBack={onBack}
-      gameName="ボックス・ソーター"
-    />;
-  }
-
-  const currentQ = questions[currentIndex];
-
-  // 修正箇所: データが読み込まれる前にアクセスしないようにガードを追加
-  if (!currentQ) {
-    return (
-      <div className="max-w-2xl mx-auto">
-        <div className="bg-white rounded-xl shadow-lg p-6 min-h-[500px] flex flex-col items-center justify-center">
-          <div className="text-slate-500 font-bold">問題を読み込んでいます...</div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="max-w-2xl mx-auto">
-      <div className="bg-white rounded-xl shadow-lg p-6 min-h-[500px] flex flex-col">
-        <div className="flex justify-between items-center mb-4">
-          <div className="bg-orange-100 text-orange-800 px-3 py-1 rounded-full text-sm font-bold">
-            第 {currentIndex + 1} / {questions.length} 問
-          </div>
-          <button onClick={onBack} className="text-sm text-slate-500 hover:underline">終了</button>
-        </div>
-
-        <div className="flex-1 flex flex-col justify-center items-center mb-8">
-          <div className={`
-            w-full max-w-md p-8 rounded-2xl border-4 text-center transition-all transform duration-300
-            ${gameState === 'playing' ? 'border-slate-200 bg-white shadow-lg' : 
-              feedbackMsg.includes('正解！') ? 'border-green-400 bg-green-50 scale-105' : 'border-red-400 bg-red-50 scale-95'}
-          `}>
-            <div className="text-sm font-bold text-slate-400 mb-2">{currentQ.region}</div>
-            <div className="text-2xl font-bold text-slate-800 mb-2">{currentQ.label}</div>
-            
-            {gameState === 'feedback' && (
-              <div className="mt-4 animate-in fade-in">
-                <div className={`text-lg font-bold mb-2 ${feedbackMsg.includes('正解！') ? 'text-green-600' : 'text-red-600'}`}>
-                  {feedbackMsg}
-                </div>
-                <div className="text-sm text-slate-600 bg-white/50 p-2 rounded">{currentQ.desc}</div>
-                <button 
-                  onClick={nextQuestion}
-                  className="mt-4 px-6 py-2 bg-slate-800 text-white rounded-full hover:bg-slate-700 transition-colors"
-                >
-                  次へ
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {boxes.map(box => (
-            <button
-              key={box.id}
-              onClick={() => handleSort(box)}
-              disabled={gameState !== 'playing'}
-              className={`
-                h-24 rounded-lg border-2 flex flex-col justify-center items-center font-bold transition-all
-                ${gameState !== 'playing' ? 'opacity-50 cursor-not-allowed border-slate-200 text-slate-400' : 'bg-indigo-50 border-indigo-200 hover:bg-indigo-100 hover:border-indigo-300 text-indigo-900'}
-              `}
-            >
-              <span className="text-lg">{box.label}</span>
-              <span className="text-xs opacity-70">
-                {box.range[0] === 1901 ? '1901年~' : 
-                 box.range[0] === 1851 ? '1851~1900' :
-                 box.range[0] === 1801 ? '1801~1850' : '1701~1800'}
-              </span>
+    const feedbackHtml = AppState.game.status === 'feedback' ? `
+        <div class="mt-4 fade-in">
+            <div class="text-lg font-bold mb-2 ${AppState.game.feedbackMsg.includes('正解') ? 'text-green-600' : 'text-red-600'}">
+                ${AppState.game.feedbackMsg}
+            </div>
+            <div class="text-sm text-slate-600 bg-white/50 p-2 rounded">${q.desc}</div>
+            <button onclick="nextQuestion()" class="mt-4 px-6 py-2 bg-slate-800 text-white rounded-full hover:bg-slate-700 transition-colors">
+                次へ
             </button>
-          ))}
         </div>
-      </div>
-    </div>
-  );
-}
+    ` : '';
 
-// ==========================================
-// メインコンポーネント (年表表示部分 - 変更なし)
-// ==========================================
-function TimelineView({ onBack }) {
-  const [selectedRegions, setSelectedRegions] = useState(regionsOrdered.map(r => r.id));
-  const [searchTerm, setSearchTerm] = useState('');
-  const [yearRange, setYearRange] = useState({ start: 1750, end: 2025 });
-  const [selectedEvent, setSelectedEvent] = useState(null);
+    const cardClass = AppState.game.status === 'playing' ? 'border-slate-200 bg-white shadow-lg' : 
+                      AppState.game.feedbackMsg.includes('正解') ? 'border-green-400 bg-green-50 scale-105' : 'border-red-400 bg-red-50 scale-95';
 
-  const toggleRegion = (regionId) => {
-    setSelectedRegions(prev => prev.includes(regionId) ? prev.filter(id => id !== regionId) : [...prev, regionId]);
-  };
-
-  const filteredData = useMemo(() => {
-    return timelineData.filter(item => {
-      const inYearRange = item.year >= yearRange.start && item.year <= yearRange.end;
-      const matchesSearch = searchTerm === '' || Object.values(item).some(val => {
-        if (typeof val === 'object' && val !== null && val.label) {
-          return val.label.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                 (val.desc && val.desc.toLowerCase().includes(searchTerm.toLowerCase()));
-        }
-        return false;
-      });
-      const hasDataInSelected = selectedRegions.some(r => item[r]) || item.japan;
-      return inYearRange && matchesSearch && hasDataInSelected;
-    }).sort((a, b) => a.year - b.year);
-  }, [searchTerm, selectedRegions, yearRange]);
-
-  return (
-    <div className="relative">
-      {selectedEvent && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-in zoom-in-95">
-            <div className="bg-indigo-600 p-4 flex justify-between items-start text-white">
-              <div className="flex items-center gap-2">
-                <BookOpen className="w-5 h-5" />
-                <h3 className="text-lg font-bold pr-4">{selectedEvent.label}</h3>
-              </div>
-              <button onClick={() => setSelectedEvent(null)} className="text-white/80 hover:text-white hover:bg-indigo-500 rounded-full p-1">
-                <X className="w-6 h-6" />
-              </button>
-            </div>
-            <div className="p-6">
-              <div className="text-slate-700 leading-relaxed text-base">
-                {selectedEvent.desc || "詳細な解説はまだありません。"}
-              </div>
-              <div className="mt-6 flex justify-end">
-                <button onClick={() => setSelectedEvent(null)} className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-medium">閉じる</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div className="flex justify-between items-center mb-6">
-        <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
-          <Calendar className="w-6 h-6" /> 歴史年表
-        </h2>
-        <button onClick={onBack} className="flex items-center gap-2 px-4 py-2 bg-slate-200 hover:bg-slate-300 rounded-lg text-slate-700 font-medium transition-colors">
-          <Home className="w-4 h-4" /> メニューへ
+    const boxesHtml = game9Boxes.map((box, idx) => `
+        <button onclick="game9Sort(${idx})" ${AppState.game.status !== 'playing' ? 'disabled' : ''}
+            class="h-24 rounded-lg border-2 flex flex-col justify-center items-center font-bold transition-all
+            ${AppState.game.status !== 'playing' ? 'opacity-50 cursor-not-allowed border-slate-200 text-slate-400' : 'bg-indigo-50 border-indigo-200 hover:bg-indigo-100 hover:border-indigo-300 text-indigo-900'}">
+            <span class="text-lg">${box.label}</span>
+            <span class="text-xs opacity-70">
+                ${box.range[0] === 1901 ? '1901年~' : box.range[0] === 1851 ? '1851~1900' : box.range[0] === 1801 ? '1801~1850' : '1701~1800'}
+            </span>
         </button>
-      </div>
+    `).join('');
 
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 mb-6 space-y-4">
-        <div>
-          <div className="flex items-center gap-2 mb-2 text-sm font-semibold text-slate-500 uppercase">
-            <Map className="w-4 h-4" /> 地域選択
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <div className="px-3 py-1.5 rounded-full bg-indigo-100 text-indigo-800 border-2 border-indigo-200 font-bold text-xs flex items-center gap-1 cursor-default">
-              <CheckCircle2 className="w-3 h-3" /> 日本
-            </div>
-            {regionsOrdered.map(region => (
-              <button
-                key={region.id}
-                onClick={() => toggleRegion(region.id)}
-                className={`px-3 py-1.5 rounded-full border-2 transition-all flex items-center gap-1 text-xs font-bold
-                  ${selectedRegions.includes(region.id) ? `${region.color.replace('bg-', 'bg-opacity-100 ')} border-opacity-100` : 'bg-white border-slate-200 text-slate-400'}`}
-              >
-                {selectedRegions.includes(region.id) ? <CheckCircle2 className="w-3 h-3" /> : <Circle className="w-3 h-3" />}
-                {region.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        
-        <div className="flex gap-4 flex-wrap">
-          <div className="flex-1 min-w-[200px]">
-            <div className="relative">
-              <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
-              <input 
-                type="text" 
-                placeholder="キーワード検索..." 
-                className="w-full pl-9 pr-4 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <select className="px-3 py-2 rounded-lg border border-slate-300 bg-white" value={yearRange.start} onChange={(e) => setYearRange(p => ({...p, start: +e.target.value}))}>
-              {[1700, 1800, 1850, 1900, 1950, 2000].map(y => <option key={y} value={y}>{y}</option>)}
-            </select>
-            <span className="text-slate-400">~</span>
-            <select className="px-3 py-2 rounded-lg border border-slate-300 bg-white" value={yearRange.end} onChange={(e) => setYearRange(p => ({...p, end: +e.target.value}))}>
-              {[1800, 1900, 1950, 2000, 2025].map(y => <option key={y} value={y}>{y}</option>)}
-            </select>
-          </div>
-        </div>
-      </div>
+    const html = `
+        <div class="max-w-2xl mx-auto">
+            <div class="bg-white rounded-xl shadow-lg p-6 min-h-[500px] flex flex-col">
+                <div class="flex justify-between items-center mb-4">
+                    <div class="bg-orange-100 text-orange-800 px-3 py-1 rounded-full text-sm font-bold">
+                        第 ${AppState.game.currentIndex + 1} / ${AppState.game.questions.length} 問
+                    </div>
+                    <button onclick="setView('menu')" class="text-sm text-slate-500 hover:underline">終了</button>
+                </div>
 
-      <div className="overflow-x-auto bg-white rounded-xl shadow-lg border border-slate-200">
-        <table className="w-full text-left border-collapse min-w-max">
-          <thead>
-            <tr className="bg-slate-800 text-white">
-              <th className="sticky left-0 z-20 bg-slate-800 p-3 w-20 text-center font-bold border-r border-slate-600">年</th>
-              <th className="sticky left-20 z-20 bg-indigo-900 p-3 w-[180px] font-bold border-r border-indigo-700">日本</th>
-              {regionsOrdered.filter(r => selectedRegions.includes(r.id)).map(r => (
-                <th key={r.id} className="p-3 min-w-[180px] font-bold border-r border-slate-600">{r.label}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {filteredData.length > 0 ? (
-              filteredData.map((row, i) => (
-                <tr key={i} className="hover:bg-slate-50 border-b border-slate-100">
-                  <td className="sticky left-0 z-10 bg-slate-50 p-3 text-center font-bold text-slate-500 border-r border-slate-200 text-sm">{row.year}</td>
-                  <td className="sticky left-20 z-10 bg-white p-2 border-r border-slate-200 align-top">
-                    {row.japan && (
-                      <button onClick={() => setSelectedEvent(row.japan)} className="w-full text-left bg-indigo-50 hover:bg-indigo-100 text-indigo-900 px-3 py-2 rounded-lg border border-indigo-100 text-xs font-bold transition-all">
-                        {row.japan.label}
-                      </button>
-                    )}
-                  </td>
-                  {regionsOrdered.filter(r => selectedRegions.includes(r.id)).map(region => (
-                    <td key={region.id} className="p-2 border-r border-slate-100 align-top">
-                      {row[region.id] && (
-                        <button onClick={() => setSelectedEvent(row[region.id])} className={`w-full text-left px-3 py-2 rounded-lg border text-xs font-bold transition-all ${region.color}`}>
-                          {row[region.id].label}
-                        </button>
-                      )}
-                    </td>
-                  ))}
-                </tr>
-              ))
-            ) : (
-              <tr><td colSpan={10} className="p-12 text-center text-slate-500">データがありません</td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
+                <div class="flex-1 flex flex-col justify-center items-center mb-8">
+                    <div class="w-full max-w-md p-8 rounded-2xl border-4 text-center transition-all transform duration-300 ${cardClass}">
+                        <div class="text-sm font-bold text-slate-400 mb-2">${q.region}</div>
+                        <div class="text-2xl font-bold text-slate-800 mb-2">${q.label}</div>
+                        ${feedbackHtml}
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    ${boxesHtml}
+                </div>
+            </div>
+        </div>
+    `;
+    appContainer.innerHTML = html;
 }
 
-// ==========================================
-// ルートコンポーネント
-// ==========================================
-export default function App() {
-  const [view, setView] = useState('menu');
-
-  const MenuCard = ({ title, desc, icon: Icon, color, onClick }) => (
-    <button 
-      onClick={onClick}
-      className={`flex flex-col items-center p-8 rounded-2xl border-2 transition-all hover:scale-105 hover:shadow-xl bg-white ${color}`}
-    >
-      <div className="p-4 rounded-full bg-white/50 mb-4 shadow-sm">
-        <Icon className="w-10 h-10" />
-      </div>
-      <h3 className="text-xl font-bold mb-2 text-slate-800">{title}</h3>
-      <p className="text-sm text-slate-500 text-center">{desc}</p>
-    </button>
-  );
-
-  return (
-    <div className="min-h-screen bg-slate-50 font-sans text-slate-800 p-4 md:p-8">
-      {view === 'menu' && (
-        <div className="max-w-5xl mx-auto animate-in fade-in slide-in-from-bottom-4">
-          <header className="text-center mb-12">
-            <h1 className="text-4xl font-extrabold text-slate-900 mb-4 flex items-center justify-center gap-3">
-              <Calendar className="w-10 h-10 text-indigo-600" />
-              歴史総合 学習アプリ
-            </h1>
-            <p className="text-lg text-slate-600">
-              年表で歴史の流れを掴み、ゲームで知識を定着させよう。
-            </p>
-          </header>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6 max-w-4xl mx-auto">
-            <MenuCard 
-              title="年表をみる" 
-              desc="日本と世界を横断的に比較。解説付き。"
-              icon={BookOpen} 
-              color="border-indigo-100 hover:border-indigo-400 hover:bg-indigo-50"
-              onClick={() => setView('timeline')}
-            />
-            <MenuCard 
-              title="タイムライン・ビルダー" 
-              desc="出来事を正しい順番に並べ替えよう (全10問)"
-              icon={ArrowDown} 
-              color="border-blue-100 hover:border-blue-400 hover:bg-blue-50"
-              onClick={() => setView('game1')}
-            />
-            <MenuCard 
-              title="コネクト・ヒストリー" 
-              desc="原因と結果のペアを見つけよう (全10問)"
-              icon={Lightbulb} 
-              color="border-rose-100 hover:border-rose-400 hover:bg-rose-50"
-              onClick={() => setView('game7')}
-            />
-            <MenuCard 
-              title="ボックス・ソーター" 
-              desc="出来事が起きた世紀を瞬時に判断 (全10問)"
-              icon={Trophy} 
-              color="border-orange-100 hover:border-orange-400 hover:bg-orange-50"
-              onClick={() => setView('game9')}
-            />
-          </div>
-          <footer className="mt-12 text-center text-slate-400 text-sm">
-            © History Sogo App
-          </footer>
-        </div>
-      )}
-
-      {view === 'timeline' && <TimelineView onBack={() => setView('menu')} />}
-      {view === 'game1' && <GameTimelineBuilder onBack={() => setView('menu')} />}
-      {view === 'game7' && <GameConnectHistory onBack={() => setView('menu')} />}
-      {view === 'game9' && <GameBoxSorter onBack={() => setView('menu')} />}
-    </div>
-  );
+// ----------------------------------------
+// モーダル処理
+// ----------------------------------------
+function openModal(data) {
+    document.getElementById('modal-title').innerText = data.label;
+    document.getElementById('modal-desc').innerText = data.desc || "詳細な解説はまだありません。";
+    document.getElementById('modal-container').classList.remove('hidden');
 }
+
+function closeModal() {
+    document.getElementById('modal-container').classList.add('hidden');
+}
+
+// ----------------------------------------
+// 初期化
+// ----------------------------------------
+// 初期ビューの描画
+render();
+</script>
+</body>
+</html>
