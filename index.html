@@ -1,0 +1,951 @@
+import React, { useState, useMemo, useEffect } from 'react';
+import { 
+  Search, Filter, Calendar, Map, CheckCircle2, Circle, ArrowRightLeft, 
+  X, Info, BookOpen, Gamepad2, Timer, Trophy, ArrowUp, ArrowDown, 
+  Lightbulb, HelpCircle, Check, AlertCircle, RefreshCw, Home, Play, RotateCcw
+} from 'lucide-react';
+
+// ==========================================
+// データセット定義 (解説データを活用)
+// ==========================================
+const timelineData = [
+  { year: 1775, japan: { label: "安永年間", desc: "江戸時代中期の元号。田沼意次が権勢を振るった。" }, america: { label: "アメリカ独立戦争開始", desc: "13植民地がイギリスからの独立を求めて戦った。" } },
+  { year: 1776, america: { label: "アメリカ独立宣言", desc: "トマス・ジェファソンらが起草し、基本的人権を主張した。" } },
+  { year: 1787, japan: { label: "寛政の改革開始", desc: "松平定信による幕政改革。緊縮財政などを行った。" }, america: { label: "合衆国憲法制定", desc: "世界初の成文憲法。三権分立を定めた。" } },
+  { year: 1789, west_europe: { label: "フランス革命勃発", desc: "バスティーユ牢獄襲撃に始まる市民革命。" }, america: { label: "ワシントン大統領就任", desc: "アメリカ合衆国初代大統領に就任。" } },
+  { year: 1804, japan: { label: "レザノフ長崎来航", desc: "ロシア使節が通商を求めて長崎に来航したが拒否された。" }, west_europe: { label: "ナポレオン皇帝即位", desc: "国民投票を経て皇帝となり第一帝政を開始。" } },
+  { year: 1840, japan: { label: "天保の改革", desc: "水野忠邦による改革。株仲間の解散などを行ったが失敗。" }, china: { label: "アヘン戦争", desc: "アヘン密輸を巡り清とイギリスが戦い、清が敗北した。" } },
+  { year: 1842, china: { label: "南京条約", desc: "アヘン戦争の講和条約。香港割譲などを認めた不平等条約。" } },
+  { year: 1853, japan: { label: "ペリー来航", desc: "浦賀に来航し開国を要求。日本の鎖国が終わる契機となった。" }, east_europe_russia: { label: "クリミア戦争", desc: "ロシアとオスマン帝国・英仏連合軍との戦争。ロシアが敗北。" } },
+  { year: 1857, se_asia: { label: "インド大反乱", desc: "シパーヒー（傭兵）が蜂起した反英大反乱。ムガル帝国滅亡へ繋がった。" } },
+  { year: 1858, japan: { label: "日米修好通商条約", desc: "井伊直弼が調印。領事裁判権を認め関税自主権がない不平等条約。" } },
+  { year: 1861, america: { label: "南北戦争開始", desc: "奴隷制などを巡り北部と南部が戦ったアメリカの内戦。" }, east_europe_russia: { label: "農奴解放令", desc: "ロシアのアレクサンドル2世が発布した改革。" } },
+  { year: 1863, america: { label: "奴隷解放宣言", desc: "リンカン大統領が南部反乱地域の奴隷解放を宣言した。" } },
+  { year: 1867, japan: { label: "大政奉還", desc: "徳川慶喜が政権を朝廷に返上し、江戸幕府が終了した。" } },
+  { year: 1868, japan: { label: "明治維新", desc: "新政府による近代化改革の始まり。" } },
+  { year: 1869, west_asia_africa: { label: "スエズ運河開通", desc: "地中海と紅海を結ぶ運河が開通。" }, america: { label: "大陸横断鉄道完成", desc: "アメリカの東西を結ぶ鉄道が完成。" } },
+  { year: 1871, japan: { label: "廃藩置県", desc: "藩を廃止して県を置き中央集権化を進めた。" }, west_europe: { label: "ドイツ帝国成立", desc: "プロイセン中心にドイツ統一が達成された。" } },
+  { year: 1889, japan: { label: "大日本帝国憲法発布", desc: "アジア初の近代的な成文憲法。" } },
+  { year: 1894, japan: { label: "日清戦争", desc: "朝鮮の支配権を巡る日本と清の戦争。" } },
+  { year: 1898, america: { label: "米西戦争", desc: "アメリカがスペインに勝利し、フィリピンなどを獲得。" } },
+  { year: 1904, japan: { label: "日露戦争", desc: "朝鮮・満州の権益を巡る日本とロシアの戦争。" } },
+  { year: 1911, china: { label: "辛亥革命", desc: "孫文らの革命運動により清朝が倒れ、中華民国が成立。" } },
+  { year: 1914, west_europe: { label: "第一次世界大戦", desc: "サライェヴォ事件を機に始まった世界規模の戦争。" } },
+  { year: 1917, east_europe_russia: { label: "ロシア革命", desc: "レーニン率いるボリシェヴィキが社会主義政権を樹立。" } },
+  { year: 1919, china: { label: "五四運動", desc: "パリ講和会議での決定に反対した反帝国主義運動。" }, korea_mongol: { label: "三・一独立運動", desc: "朝鮮全土で起きた反日独立運動。" } },
+  { year: 1929, america: { label: "世界恐慌", desc: "ニューヨーク株式市場の暴落から始まった世界的な不況。" } },
+  { year: 1931, japan: { label: "満州事変", desc: "柳条湖事件を機に関東軍が満州を占領。" } },
+  { year: 1933, west_europe: { label: "ヒトラー政権成立", desc: "ドイツでナチ党が政権を獲得。" }, america: { label: "ニューディール政策", desc: "ローズベルト大統領による不況対策。" } },
+  { year: 1937, japan: { label: "日中戦争開始", desc: "盧溝橋事件を機に全面戦争へ突入。" } },
+  { year: 1939, west_europe: { label: "第二次世界大戦勃発", desc: "ドイツのポーランド侵攻により開戦。" } },
+  { year: 1941, japan: { label: "真珠湾攻撃", desc: "日本が米英に宣戦布告し太平洋戦争が開始。" } },
+  { year: 1945, japan: { label: "終戦", desc: "ポツダム宣言受諾により第二次世界大戦が終結。" }, west_europe: { label: "国際連合設立", desc: "戦後の国際平和維持機構として発足。" } },
+  { year: 1949, china: { label: "中華人民共和国成立", desc: "毛沢東が建国を宣言。" } },
+  { year: 1950, korea_mongol: { label: "朝鮮戦争", desc: "北朝鮮の南侵により勃発した戦争。" } },
+  { year: 1951, japan: { label: "SF平和条約", desc: "日本が主権を回復。" } },
+  { year: 1960, west_asia_africa: { label: "アフリカの年", desc: "アフリカの17カ国が一斉に独立。" } },
+  { year: 1962, america: { label: "キューバ危機", desc: "米ソ核戦争の危機。" } },
+  { year: 1964, japan: { label: "東京オリンピック", desc: "アジア初の五輪開催。" } },
+  { year: 1967, se_asia: { label: "ASEAN発足", desc: "東南アジア諸国連合が発足。" } },
+  { year: 1973, west_asia_africa: { label: "石油危機", desc: "第四次中東戦争を機に原油価格が高騰。" } },
+  { year: 1979, west_asia_africa: { label: "イラン革命", desc: "イスラーム法に基づく共和国が成立。" } },
+  { year: 1989, west_europe: { label: "ベルリンの壁崩壊", desc: "冷戦の象徴が崩壊。" } },
+  { year: 1991, east_europe_russia: { label: "ソ連崩壊", desc: "冷戦構造が完全に終結。" } },
+  { year: 1993, west_europe: { label: "EU発足", desc: "マーストリヒト条約により欧州連合が発足。" } },
+  { year: 2001, america: { label: "同時多発テロ", desc: "アメリカ中枢へのテロ攻撃。" } },
+  { year: 2008, america: { label: "リーマン・ショック", desc: "世界的な金融危機。" } },
+  { year: 2022, east_europe_russia: { label: "ウクライナ侵攻", desc: "ロシアによる軍事侵攻。" } }
+];
+
+const regionsOrdered = [
+  { id: 'china', label: '中国', color: 'bg-red-50 border-red-200 text-red-900 hover:bg-red-100' },
+  { id: 'korea_mongol', label: '朝鮮・モンゴル', color: 'bg-orange-50 border-orange-200 text-orange-900 hover:bg-orange-100' },
+  { id: 'se_asia', label: '南・東南アジア', color: 'bg-yellow-50 border-yellow-200 text-yellow-900 hover:bg-yellow-100' },
+  { id: 'west_asia_africa', label: '西アジア・アフリカ', color: 'bg-rose-50 border-rose-200 text-rose-900 hover:bg-rose-100' },
+  { id: 'east_europe_russia', label: '東ヨーロッパ・ロシア', color: 'bg-purple-50 border-purple-200 text-purple-900 hover:bg-purple-100' },
+  { id: 'west_europe', label: '西ヨーロッパ', color: 'bg-blue-50 border-blue-200 text-blue-900 hover:bg-blue-100' },
+  { id: 'america', label: 'アメリカ', color: 'bg-green-50 border-green-200 text-green-900 hover:bg-green-100' }
+];
+
+const causeAndEffectData = [
+  { id: 1, cause: "アヘン戦争での清の敗北", effect: "南京条約の締結", desc: "敗北した清は香港割譲などを認めさせられた。" },
+  { id: 2, cause: "サライェヴォ事件", effect: "第一次世界大戦勃発", desc: "オーストリア皇太子の暗殺が世界大戦の引き金となった。" },
+  { id: 3, cause: "ペリー来航", effect: "日米和親条約の締結", desc: "開国を迫られ、日本は鎖国政策を転換した。" },
+  { id: 4, cause: "世界恐慌の発生", effect: "ニューディール政策 / ブロック経済", desc: "不況対策として、米は公共事業、英仏はブロック経済を行った。" },
+  { id: 5, cause: "ポツダム宣言受諾", effect: "第二次世界大戦の終結", desc: "日本の無条件降伏により戦争が終わった。" },
+  { id: 6, cause: "インド大反乱", effect: "ムガル帝国の滅亡", desc: "反乱鎮圧後、イギリスはインドを直接統治下に置いた。" },
+  { id: 7, cause: "柳条湖事件", effect: "満州事変", desc: "鉄道爆破を口実に日本軍が軍事行動を開始した。" },
+  { id: 8, cause: "冷戦の終結", effect: "ソ連の崩壊", desc: "東欧革命やゴルバチョフの改革の末、連邦が解体した。" }
+];
+
+const getAllEvents = () => {
+  const events = [];
+  timelineData.forEach(item => {
+    if (item.japan) events.push({ ...item.japan, year: item.year, region: '日本', regionId: 'japan' });
+    regionsOrdered.forEach(r => {
+      if (item[r.id]) events.push({ ...item[r.id], year: item.year, region: r.label, regionId: r.id });
+    });
+  });
+  return events;
+};
+const allEvents = getAllEvents();
+
+// ==========================================
+// 共通: ゲームリザルト画面
+// ==========================================
+const GameResult = ({ score, totalQuestions, wrongAnswers, onRetryWrong, onBack, gameName }) => {
+  const isPerfect = wrongAnswers.length === 0;
+
+  return (
+    <div className="max-w-2xl mx-auto bg-white rounded-xl shadow-lg p-8 animate-in zoom-in-95">
+      <div className="text-center mb-8">
+        <h2 className="text-2xl font-bold text-slate-800 mb-2">{gameName} - 結果発表</h2>
+        <div className="text-6xl font-black text-indigo-600 mb-4">{score}<span className="text-2xl text-slate-400 font-medium"> / {totalQuestions * 10}点</span></div>
+        
+        {isPerfect ? (
+          <div className="flex items-center justify-center gap-2 text-green-600 font-bold text-xl bg-green-50 py-3 rounded-lg">
+            <Trophy className="w-6 h-6" /> 全問正解！素晴らしい！
+          </div>
+        ) : (
+          <div className="text-slate-600">
+            {totalQuestions}問中 {totalQuestions - wrongAnswers.length}問 正解しました。
+          </div>
+        )}
+      </div>
+
+      {wrongAnswers.length > 0 && (
+        <div className="mb-8">
+          <h3 className="text-lg font-bold text-slate-700 mb-4 flex items-center gap-2">
+            <AlertCircle className="w-5 h-5 text-rose-500" />
+            復習しよう（間違えた問題）
+          </h3>
+          <div className="space-y-4 max-h-96 overflow-y-auto pr-2">
+            {wrongAnswers.map((item, idx) => (
+              <div key={idx} className="bg-rose-50 border border-rose-100 rounded-lg p-4">
+                <div className="font-bold text-rose-900 mb-1">{item.questionText}</div>
+                <div className="text-sm text-slate-600 mb-2">{item.userAnswer ? `あなたの回答: ${item.userAnswer}` : '不正解'}</div>
+                <div className="bg-white p-3 rounded border border-rose-100">
+                  <div className="text-xs font-bold text-green-600 mb-1">正解と解説</div>
+                  <div className="font-medium text-slate-800 mb-1">{item.correctAnswer}</div>
+                  <div className="text-sm text-slate-600">{item.explanation}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="flex flex-col sm:flex-row gap-4 justify-center">
+        {!isPerfect && (
+          <button 
+            onClick={onRetryWrong}
+            className="flex items-center justify-center gap-2 px-6 py-3 bg-indigo-600 text-white rounded-full font-bold hover:bg-indigo-700 transition-colors shadow-lg hover:shadow-indigo-200"
+          >
+            <RefreshCw className="w-5 h-5" /> 間違えた問題だけ解き直す
+          </button>
+        )}
+        <button 
+          onClick={onBack}
+          className="flex items-center justify-center gap-2 px-6 py-3 bg-slate-100 text-slate-700 rounded-full font-bold hover:bg-slate-200 transition-colors"
+        >
+          <Home className="w-5 h-5" /> メニューに戻る
+        </button>
+      </div>
+    </div>
+  );
+};
+
+// ==========================================
+// ゲーム 1: タイムライン・ビルダー (改修版)
+// ==========================================
+function GameTimelineBuilder({ onBack, retryQuestions = null }) {
+  // ステート管理
+  const [questions, setQuestions] = useState([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [currentCards, setCurrentCards] = useState([]); // 現在並べ替え中のカード
+  const [gameState, setGameState] = useState('loading'); // loading, playing, feedback, result
+  const [wrongAnswers, setWrongAnswers] = useState([]);
+  const [score, setScore] = useState(0);
+
+  // 問題生成
+  useEffect(() => {
+    let newQuestions = [];
+    if (retryQuestions) {
+      newQuestions = retryQuestions;
+    } else {
+      // 3枚1組の問題を10問作成
+      const all = [...allEvents];
+      for (let i = 0; i < 10; i++) {
+        // ランダムに3枚選ぶ（年代が被らないようにするとベターだが、今回はシンプルに）
+        const shuffled = all.sort(() => 0.5 - Math.random());
+        const selected = shuffled.slice(0, 3).sort((a, b) => a.year - b.year); // 正解順にしておく
+        
+        newQuestions.push({
+          id: i,
+          cards: selected,
+          // 表示用データ
+          questionText: "次の出来事を古い順（上から下）に並べ替えよ"
+        });
+      }
+    }
+    setQuestions(newQuestions);
+    setScore(0);
+    setWrongAnswers([]);
+    setCurrentIndex(0);
+    // 最初の問題をセット
+    if (newQuestions.length > 0) {
+      loadQuestion(newQuestions[0]);
+    }
+  }, [retryQuestions]);
+
+  const loadQuestion = (question) => {
+    // カードをシャッフルしてセット
+    const shuffledCards = [...question.cards].sort(() => 0.5 - Math.random());
+    setCurrentCards(shuffledCards);
+    setGameState('playing');
+  };
+
+  const moveCard = (index, direction) => {
+    if (gameState !== 'playing') return;
+    const newCards = [...currentCards];
+    const temp = newCards[index];
+    if (direction === 'up' && index > 0) {
+      newCards[index] = newCards[index - 1];
+      newCards[index - 1] = temp;
+    } else if (direction === 'down' && index < newCards.length - 1) {
+      newCards[index] = newCards[index + 1];
+      newCards[index + 1] = temp;
+    }
+    setCurrentCards(newCards);
+  };
+
+  const checkAnswer = () => {
+    // 正誤判定
+    let isCorrect = true;
+    for (let i = 0; i < currentCards.length - 1; i++) {
+      if (currentCards[i].year > currentCards[i+1].year) {
+        isCorrect = false;
+        break;
+      }
+    }
+
+    const currentQ = questions[currentIndex];
+    
+    if (isCorrect) {
+      setScore(s => s + 10);
+    } else {
+      // 間違えた問題を記録
+      const correctAnswerText = currentQ.cards.map(c => `${c.label} (${c.year})`).join(' → ');
+      const userAnswerText = currentCards.map(c => c.label).join(' → ');
+      setWrongAnswers(prev => [...prev, {
+        originalQuestion: currentQ, // 再挑戦用
+        questionText: currentQ.questionText,
+        userAnswer: userAnswerText,
+        correctAnswer: correctAnswerText,
+        explanation: "年号の流れを確認しましょう。"
+      }]);
+    }
+    setGameState('feedback');
+  };
+
+  const nextQuestion = () => {
+    if (currentIndex < questions.length - 1) {
+      setCurrentIndex(prev => prev + 1);
+      loadQuestion(questions[currentIndex + 1]);
+    } else {
+      setGameState('result');
+    }
+  };
+
+  const handleRetryWrong = () => {
+    // 間違えた問題データから新しい問題セットを作成
+    const newQs = wrongAnswers.map(w => w.originalQuestion);
+    setQuestions(newQs);
+    setScore(0);
+    setWrongAnswers([]);
+    setCurrentIndex(0);
+    if (newQs.length > 0) loadQuestion(newQs[0]);
+  };
+
+  if (gameState === 'result') {
+    return <GameResult 
+      score={score} 
+      totalQuestions={questions.length} 
+      wrongAnswers={wrongAnswers} 
+      onRetryWrong={handleRetryWrong}
+      onBack={onBack}
+      gameName="タイムライン・ビルダー"
+    />;
+  }
+
+  const currentQ = questions[currentIndex];
+  
+  if (!currentQ) return <div className="p-8 text-center text-slate-500">問題を読み込んでいます...</div>;
+
+  // フィードバック表示時の正解データ（正しい順序）
+  const correctOrderCards = currentQ ? [...currentQ.cards].sort((a,b) => a.year - b.year) : [];
+  const isCorrect = JSON.stringify(currentCards.map(c=>c.label)) === JSON.stringify(correctOrderCards.map(c=>c.label));
+
+  return (
+    <div className="max-w-2xl mx-auto">
+      <div className="bg-white rounded-xl shadow-lg p-6">
+        <div className="flex justify-between items-center mb-4">
+          <div className="flex items-center gap-2">
+            <span className="bg-indigo-100 text-indigo-800 px-3 py-1 rounded-full text-sm font-bold">
+              第 {currentIndex + 1} / {questions.length} 問
+            </span>
+          </div>
+          <button onClick={onBack} className="text-sm text-slate-500 hover:underline">終了</button>
+        </div>
+        
+        <h2 className="text-xl font-bold text-slate-800 mb-6 text-center">
+          古い順（上から下）に並べ替えよ
+        </h2>
+
+        {/* カードエリア */}
+        <div className="space-y-3 mb-6">
+          {gameState === 'feedback' ? (
+             // フィードバック表示（正解と解説）
+             <div className="space-y-4 animate-in fade-in">
+               <div className={`p-4 rounded-lg text-center font-bold text-lg ${isCorrect ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                 {isCorrect ? '正解！' : '残念... 正しい順序はこちら'}
+               </div>
+               <div className="border-l-4 border-indigo-500 pl-4 space-y-4">
+                 {correctOrderCards.map((card, idx) => (
+                   <div key={idx} className="relative pb-4 last:pb-0">
+                     <div className="font-bold text-slate-800 flex items-center gap-2">
+                       <span className="bg-slate-200 text-slate-600 w-6 h-6 rounded-full flex items-center justify-center text-xs">{idx+1}</span>
+                       {card.year}年: {card.label}
+                     </div>
+                     <div className="text-sm text-slate-600 mt-1 pl-8">{card.desc}</div>
+                   </div>
+                 ))}
+               </div>
+               <button onClick={nextQuestion} className="w-full py-3 bg-indigo-600 text-white rounded-lg font-bold hover:bg-indigo-700 mt-4">
+                 次へ進む
+               </button>
+             </div>
+          ) : (
+            // プレイ画面
+            <>
+              {currentCards.map((card, index) => (
+                <div key={`${card.label}-${index}`} className="flex items-center gap-3 p-4 rounded-lg border-2 border-slate-200 bg-white shadow-sm transition-all hover:border-indigo-300">
+                  <div className="flex flex-col gap-1">
+                    <button 
+                      onClick={() => moveCard(index, 'up')}
+                      disabled={index === 0}
+                      className="p-1 hover:bg-slate-100 rounded disabled:opacity-30 text-slate-500"
+                    >
+                      <ArrowUp className="w-5 h-5" />
+                    </button>
+                    <button 
+                      onClick={() => moveCard(index, 'down')}
+                      disabled={index === currentCards.length - 1}
+                      className="p-1 hover:bg-slate-100 rounded disabled:opacity-30 text-slate-500"
+                    >
+                      <ArrowDown className="w-5 h-5" />
+                    </button>
+                  </div>
+                  <div className="flex-1">
+                    <div className="font-bold text-slate-800 text-lg">{card.label}</div>
+                    <div className="text-xs text-slate-500 font-bold px-2 py-0.5 bg-slate-100 rounded inline-block mt-1">{card.region}</div>
+                  </div>
+                </div>
+              ))}
+              <div className="mt-6 text-center">
+                <button 
+                  onClick={checkAnswer}
+                  className="px-8 py-3 bg-indigo-600 text-white rounded-full font-bold hover:bg-indigo-700 transition-colors shadow-md w-full sm:w-auto"
+                >
+                  決定する
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// ゲーム 7: コネクト・ヒストリー (改修版)
+// ==========================================
+function GameConnectHistory({ onBack, retryQuestions = null }) {
+  const [questions, setQuestions] = useState([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [gameState, setGameState] = useState('loading'); 
+  const [score, setScore] = useState(0);
+  const [wrongAnswers, setWrongAnswers] = useState([]);
+  
+  // 現在の選択肢
+  const [currentOptions, setCurrentOptions] = useState([]);
+  // ユーザーの選択（フィードバック用）
+  const [userSelected, setUserSelected] = useState(null);
+
+  useEffect(() => {
+    let newQs = [];
+    if (retryQuestions) {
+      newQs = retryQuestions;
+    } else {
+      // ランダムに10問選出（足りなければ繰り返し）
+      const pool = [...causeAndEffectData];
+      for (let i = 0; i < 10; i++) {
+        const item = pool[i % pool.length]; // データが少ない場合はループ
+        // ダミー選択肢生成
+        const others = causeAndEffectData.filter(d => d.id !== item.id).map(d => d.effect).sort(() => 0.5 - Math.random()).slice(0, 3);
+        const opts = [item.effect, ...others].sort(() => 0.5 - Math.random());
+        
+        newQs.push({
+          ...item,
+          options: opts,
+          questionText: `「${item.cause}」が原因となって起きた出来事は？`
+        });
+      }
+      // 全体をシャッフルしておく
+      newQs.sort(() => 0.5 - Math.random());
+    }
+    
+    setQuestions(newQs);
+    setScore(0);
+    setWrongAnswers([]);
+    setCurrentIndex(0);
+    if (newQs.length > 0) {
+      setCurrentOptions(newQs[0].options);
+      setGameState('playing');
+    }
+  }, [retryQuestions]);
+
+  const handleSelect = (selected) => {
+    if (gameState !== 'playing') return;
+    
+    setUserSelected(selected);
+    const currentQ = questions[currentIndex];
+    const isCorrect = selected === currentQ.effect;
+
+    if (isCorrect) {
+      setScore(s => s + 10);
+    } else {
+      setWrongAnswers(prev => [...prev, {
+        originalQuestion: currentQ,
+        questionText: currentQ.questionText,
+        userAnswer: selected,
+        correctAnswer: currentQ.effect,
+        explanation: currentQ.desc
+      }]);
+    }
+    setGameState('feedback');
+  };
+
+  const nextQuestion = () => {
+    setUserSelected(null);
+    if (currentIndex < questions.length - 1) {
+      const nextQ = questions[currentIndex + 1];
+      setCurrentOptions(nextQ.options);
+      setCurrentIndex(prev => prev + 1);
+      setGameState('playing');
+    } else {
+      setGameState('result');
+    }
+  };
+
+  const handleRetryWrong = () => {
+    // 選択肢は再シャッフルしてセット
+    const newQs = wrongAnswers.map(w => {
+      const q = w.originalQuestion;
+      const others = causeAndEffectData.filter(d => d.id !== q.id).map(d => d.effect).sort(() => 0.5 - Math.random()).slice(0, 3);
+      const opts = [q.effect, ...others].sort(() => 0.5 - Math.random());
+      return { ...q, options: opts };
+    });
+    setQuestions(newQs);
+    setScore(0);
+    setWrongAnswers([]);
+    setCurrentIndex(0);
+    if (newQs.length > 0) {
+      setCurrentOptions(newQs[0].options);
+      setGameState('playing');
+    }
+  };
+
+  if (gameState === 'result') {
+    return <GameResult 
+      score={score} 
+      totalQuestions={questions.length} 
+      wrongAnswers={wrongAnswers} 
+      onRetryWrong={handleRetryWrong}
+      onBack={onBack}
+      gameName="コネクト・ヒストリー"
+    />;
+  }
+
+  const currentQ = questions[currentIndex];
+  
+  if (!currentQ) return <div className="p-8 text-center text-slate-500">問題を読み込んでいます...</div>;
+
+  const isCorrect = userSelected === currentQ.effect;
+
+  return (
+    <div className="max-w-2xl mx-auto">
+      <div className="bg-white rounded-xl shadow-lg p-6">
+        <div className="flex justify-between items-center mb-6">
+          <div className="bg-rose-100 text-rose-800 px-3 py-1 rounded-full text-sm font-bold">
+            第 {currentIndex + 1} / {questions.length} 問
+          </div>
+          <button onClick={onBack} className="text-sm text-slate-500 hover:underline">終了</button>
+        </div>
+
+        <div className="mb-8 text-center">
+          <div className="text-sm text-slate-500 mb-2">この出来事が「原因」となって起きたのは？</div>
+          <div className="inline-block px-6 py-4 bg-rose-50 border-2 border-rose-100 rounded-xl text-xl font-bold text-rose-900 shadow-sm w-full md:w-auto">
+            {currentQ.cause}
+          </div>
+          <div className="my-4 text-slate-400">⬇️</div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 mb-6">
+          {currentOptions.map((option, idx) => {
+            // フィードバック時のスタイル判定
+            let styleClass = "hover:bg-slate-50 border-slate-200 text-slate-700";
+            if (gameState === 'feedback') {
+               if (option === currentQ.effect) styleClass = "bg-green-100 border-green-500 text-green-900 font-bold"; // 正解
+               else if (option === userSelected) styleClass = "bg-red-100 border-red-500 text-red-900"; // 不正解の選択
+               else styleClass = "opacity-40 border-slate-100"; // 関係ない選択肢
+            }
+
+            return (
+              <button
+                key={idx}
+                onClick={() => handleSelect(option)}
+                disabled={gameState !== 'playing'}
+                className={`p-4 rounded-lg border-2 text-left transition-all ${styleClass}`}
+              >
+                <div className="flex items-center justify-between">
+                  <span>{option}</span>
+                  {gameState === 'feedback' && option === currentQ.effect && <CheckCircle2 className="w-5 h-5 text-green-600" />}
+                  {gameState === 'feedback' && option === userSelected && option !== currentQ.effect && <X className="w-5 h-5 text-red-500" />}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {gameState === 'feedback' && (
+          <div className="bg-slate-50 p-4 rounded-lg border border-slate-200 animate-in fade-in">
+            <div className={`font-bold text-lg mb-2 ${isCorrect ? 'text-green-600' : 'text-red-600'}`}>
+              {isCorrect ? '正解！' : '残念...'}
+            </div>
+            <div className="text-slate-800 font-medium mb-2">解説</div>
+            <p className="text-slate-600 mb-4 text-sm leading-relaxed">{currentQ.desc}</p>
+            <button 
+              onClick={nextQuestion}
+              className="w-full py-3 bg-indigo-600 text-white rounded-lg font-bold hover:bg-indigo-700 transition-colors"
+            >
+              次の問題へ
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// ゲーム 9: ボックス・ソーター (改修版)
+// ==========================================
+function GameBoxSorter({ onBack, retryQuestions = null }) {
+  const [questions, setQuestions] = useState([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [gameState, setGameState] = useState('loading');
+  const [score, setScore] = useState(0);
+  const [wrongAnswers, setWrongAnswers] = useState([]);
+  const [feedbackMsg, setFeedbackMsg] = useState('');
+
+  // 時代区分定義
+  const boxes = [
+    { id: '18c', label: '18世紀', range: [1701, 1800] },
+    { id: '19c_early', label: '19世紀前半', range: [1801, 1850] },
+    { id: '19c_late', label: '19世紀後半', range: [1851, 1900] },
+    { id: '20c', label: '20世紀以降', range: [1901, 2025] },
+  ];
+
+  useEffect(() => {
+    let newQs = [];
+    if (retryQuestions) {
+      newQs = retryQuestions;
+    } else {
+      // 10問ランダム抽出
+      const validEvents = allEvents.filter(e => e.year >= 1701 && e.year <= 2025);
+      const shuffled = [...validEvents].sort(() => 0.5 - Math.random());
+      newQs = shuffled.slice(0, 10).map(e => ({
+        ...e,
+        questionText: `「${e.label}」は何世紀（いつ頃）の出来事？`
+      }));
+    }
+    setQuestions(newQs);
+    setScore(0);
+    setWrongAnswers([]);
+    setCurrentIndex(0);
+    if (newQs.length > 0) setGameState('playing');
+  }, [retryQuestions]);
+
+  const handleSort = (box) => {
+    if (gameState !== 'playing') return;
+
+    const currentQ = questions[currentIndex];
+    const isCorrect = currentQ.year >= box.range[0] && currentQ.year <= box.range[1];
+    
+    // 正解の箱を探す（解説表示用）
+    const correctBox = boxes.find(b => currentQ.year >= b.range[0] && currentQ.year <= b.range[1]);
+
+    if (isCorrect) {
+      setScore(s => s + 10);
+      setFeedbackMsg(`正解！ ${currentQ.year}年の出来事です。`);
+    } else {
+      setFeedbackMsg(`不正解... 正解は「${correctBox.label}」(${currentQ.year}年) です。`);
+      setWrongAnswers(prev => [...prev, {
+        originalQuestion: currentQ,
+        questionText: currentQ.questionText,
+        userAnswer: box.label,
+        correctAnswer: `${correctBox.label} (${currentQ.year}年)`,
+        explanation: currentQ.desc
+      }]);
+    }
+    setGameState('feedback');
+  };
+
+  const nextQuestion = () => {
+    if (currentIndex < questions.length - 1) {
+      setCurrentIndex(prev => prev + 1);
+      setGameState('playing');
+      setFeedbackMsg('');
+    } else {
+      setGameState('result');
+    }
+  };
+
+  const handleRetryWrong = () => {
+    const newQs = wrongAnswers.map(w => w.originalQuestion);
+    setQuestions(newQs);
+    setScore(0);
+    setWrongAnswers([]);
+    setCurrentIndex(0);
+    setFeedbackMsg('');
+    setGameState('playing');
+  };
+
+  if (gameState === 'result') {
+    return <GameResult 
+      score={score} 
+      totalQuestions={questions.length} 
+      wrongAnswers={wrongAnswers} 
+      onRetryWrong={handleRetryWrong}
+      onBack={onBack}
+      gameName="ボックス・ソーター"
+    />;
+  }
+
+  const currentQ = questions[currentIndex];
+
+  // 修正箇所: データが読み込まれる前にアクセスしないようにガードを追加
+  if (!currentQ) {
+    return (
+      <div className="max-w-2xl mx-auto">
+        <div className="bg-white rounded-xl shadow-lg p-6 min-h-[500px] flex flex-col items-center justify-center">
+          <div className="text-slate-500 font-bold">問題を読み込んでいます...</div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-2xl mx-auto">
+      <div className="bg-white rounded-xl shadow-lg p-6 min-h-[500px] flex flex-col">
+        <div className="flex justify-between items-center mb-4">
+          <div className="bg-orange-100 text-orange-800 px-3 py-1 rounded-full text-sm font-bold">
+            第 {currentIndex + 1} / {questions.length} 問
+          </div>
+          <button onClick={onBack} className="text-sm text-slate-500 hover:underline">終了</button>
+        </div>
+
+        <div className="flex-1 flex flex-col justify-center items-center mb-8">
+          <div className={`
+            w-full max-w-md p-8 rounded-2xl border-4 text-center transition-all transform duration-300
+            ${gameState === 'playing' ? 'border-slate-200 bg-white shadow-lg' : 
+              feedbackMsg.includes('正解！') ? 'border-green-400 bg-green-50 scale-105' : 'border-red-400 bg-red-50 scale-95'}
+          `}>
+            <div className="text-sm font-bold text-slate-400 mb-2">{currentQ.region}</div>
+            <div className="text-2xl font-bold text-slate-800 mb-2">{currentQ.label}</div>
+            
+            {gameState === 'feedback' && (
+              <div className="mt-4 animate-in fade-in">
+                <div className={`text-lg font-bold mb-2 ${feedbackMsg.includes('正解！') ? 'text-green-600' : 'text-red-600'}`}>
+                  {feedbackMsg}
+                </div>
+                <div className="text-sm text-slate-600 bg-white/50 p-2 rounded">{currentQ.desc}</div>
+                <button 
+                  onClick={nextQuestion}
+                  className="mt-4 px-6 py-2 bg-slate-800 text-white rounded-full hover:bg-slate-700 transition-colors"
+                >
+                  次へ
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {boxes.map(box => (
+            <button
+              key={box.id}
+              onClick={() => handleSort(box)}
+              disabled={gameState !== 'playing'}
+              className={`
+                h-24 rounded-lg border-2 flex flex-col justify-center items-center font-bold transition-all
+                ${gameState !== 'playing' ? 'opacity-50 cursor-not-allowed border-slate-200 text-slate-400' : 'bg-indigo-50 border-indigo-200 hover:bg-indigo-100 hover:border-indigo-300 text-indigo-900'}
+              `}
+            >
+              <span className="text-lg">{box.label}</span>
+              <span className="text-xs opacity-70">
+                {box.range[0] === 1901 ? '1901年~' : 
+                 box.range[0] === 1851 ? '1851~1900' :
+                 box.range[0] === 1801 ? '1801~1850' : '1701~1800'}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// メインコンポーネント (年表表示部分 - 変更なし)
+// ==========================================
+function TimelineView({ onBack }) {
+  const [selectedRegions, setSelectedRegions] = useState(regionsOrdered.map(r => r.id));
+  const [searchTerm, setSearchTerm] = useState('');
+  const [yearRange, setYearRange] = useState({ start: 1750, end: 2025 });
+  const [selectedEvent, setSelectedEvent] = useState(null);
+
+  const toggleRegion = (regionId) => {
+    setSelectedRegions(prev => prev.includes(regionId) ? prev.filter(id => id !== regionId) : [...prev, regionId]);
+  };
+
+  const filteredData = useMemo(() => {
+    return timelineData.filter(item => {
+      const inYearRange = item.year >= yearRange.start && item.year <= yearRange.end;
+      const matchesSearch = searchTerm === '' || Object.values(item).some(val => {
+        if (typeof val === 'object' && val !== null && val.label) {
+          return val.label.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                 (val.desc && val.desc.toLowerCase().includes(searchTerm.toLowerCase()));
+        }
+        return false;
+      });
+      const hasDataInSelected = selectedRegions.some(r => item[r]) || item.japan;
+      return inYearRange && matchesSearch && hasDataInSelected;
+    }).sort((a, b) => a.year - b.year);
+  }, [searchTerm, selectedRegions, yearRange]);
+
+  return (
+    <div className="relative">
+      {selectedEvent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-in zoom-in-95">
+            <div className="bg-indigo-600 p-4 flex justify-between items-start text-white">
+              <div className="flex items-center gap-2">
+                <BookOpen className="w-5 h-5" />
+                <h3 className="text-lg font-bold pr-4">{selectedEvent.label}</h3>
+              </div>
+              <button onClick={() => setSelectedEvent(null)} className="text-white/80 hover:text-white hover:bg-indigo-500 rounded-full p-1">
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+            <div className="p-6">
+              <div className="text-slate-700 leading-relaxed text-base">
+                {selectedEvent.desc || "詳細な解説はまだありません。"}
+              </div>
+              <div className="mt-6 flex justify-end">
+                <button onClick={() => setSelectedEvent(null)} className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-medium">閉じる</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="flex justify-between items-center mb-6">
+        <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
+          <Calendar className="w-6 h-6" /> 歴史年表
+        </h2>
+        <button onClick={onBack} className="flex items-center gap-2 px-4 py-2 bg-slate-200 hover:bg-slate-300 rounded-lg text-slate-700 font-medium transition-colors">
+          <Home className="w-4 h-4" /> メニューへ
+        </button>
+      </div>
+
+      <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 mb-6 space-y-4">
+        <div>
+          <div className="flex items-center gap-2 mb-2 text-sm font-semibold text-slate-500 uppercase">
+            <Map className="w-4 h-4" /> 地域選択
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <div className="px-3 py-1.5 rounded-full bg-indigo-100 text-indigo-800 border-2 border-indigo-200 font-bold text-xs flex items-center gap-1 cursor-default">
+              <CheckCircle2 className="w-3 h-3" /> 日本
+            </div>
+            {regionsOrdered.map(region => (
+              <button
+                key={region.id}
+                onClick={() => toggleRegion(region.id)}
+                className={`px-3 py-1.5 rounded-full border-2 transition-all flex items-center gap-1 text-xs font-bold
+                  ${selectedRegions.includes(region.id) ? `${region.color.replace('bg-', 'bg-opacity-100 ')} border-opacity-100` : 'bg-white border-slate-200 text-slate-400'}`}
+              >
+                {selectedRegions.includes(region.id) ? <CheckCircle2 className="w-3 h-3" /> : <Circle className="w-3 h-3" />}
+                {region.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        
+        <div className="flex gap-4 flex-wrap">
+          <div className="flex-1 min-w-[200px]">
+            <div className="relative">
+              <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+              <input 
+                type="text" 
+                placeholder="キーワード検索..." 
+                className="w-full pl-9 pr-4 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <select className="px-3 py-2 rounded-lg border border-slate-300 bg-white" value={yearRange.start} onChange={(e) => setYearRange(p => ({...p, start: +e.target.value}))}>
+              {[1700, 1800, 1850, 1900, 1950, 2000].map(y => <option key={y} value={y}>{y}</option>)}
+            </select>
+            <span className="text-slate-400">~</span>
+            <select className="px-3 py-2 rounded-lg border border-slate-300 bg-white" value={yearRange.end} onChange={(e) => setYearRange(p => ({...p, end: +e.target.value}))}>
+              {[1800, 1900, 1950, 2000, 2025].map(y => <option key={y} value={y}>{y}</option>)}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto bg-white rounded-xl shadow-lg border border-slate-200">
+        <table className="w-full text-left border-collapse min-w-max">
+          <thead>
+            <tr className="bg-slate-800 text-white">
+              <th className="sticky left-0 z-20 bg-slate-800 p-3 w-20 text-center font-bold border-r border-slate-600">年</th>
+              <th className="sticky left-20 z-20 bg-indigo-900 p-3 w-[180px] font-bold border-r border-indigo-700">日本</th>
+              {regionsOrdered.filter(r => selectedRegions.includes(r.id)).map(r => (
+                <th key={r.id} className="p-3 min-w-[180px] font-bold border-r border-slate-600">{r.label}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {filteredData.length > 0 ? (
+              filteredData.map((row, i) => (
+                <tr key={i} className="hover:bg-slate-50 border-b border-slate-100">
+                  <td className="sticky left-0 z-10 bg-slate-50 p-3 text-center font-bold text-slate-500 border-r border-slate-200 text-sm">{row.year}</td>
+                  <td className="sticky left-20 z-10 bg-white p-2 border-r border-slate-200 align-top">
+                    {row.japan && (
+                      <button onClick={() => setSelectedEvent(row.japan)} className="w-full text-left bg-indigo-50 hover:bg-indigo-100 text-indigo-900 px-3 py-2 rounded-lg border border-indigo-100 text-xs font-bold transition-all">
+                        {row.japan.label}
+                      </button>
+                    )}
+                  </td>
+                  {regionsOrdered.filter(r => selectedRegions.includes(r.id)).map(region => (
+                    <td key={region.id} className="p-2 border-r border-slate-100 align-top">
+                      {row[region.id] && (
+                        <button onClick={() => setSelectedEvent(row[region.id])} className={`w-full text-left px-3 py-2 rounded-lg border text-xs font-bold transition-all ${region.color}`}>
+                          {row[region.id].label}
+                        </button>
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))
+            ) : (
+              <tr><td colSpan={10} className="p-12 text-center text-slate-500">データがありません</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// ルートコンポーネント
+// ==========================================
+export default function App() {
+  const [view, setView] = useState('menu');
+
+  const MenuCard = ({ title, desc, icon: Icon, color, onClick }) => (
+    <button 
+      onClick={onClick}
+      className={`flex flex-col items-center p-8 rounded-2xl border-2 transition-all hover:scale-105 hover:shadow-xl bg-white ${color}`}
+    >
+      <div className="p-4 rounded-full bg-white/50 mb-4 shadow-sm">
+        <Icon className="w-10 h-10" />
+      </div>
+      <h3 className="text-xl font-bold mb-2 text-slate-800">{title}</h3>
+      <p className="text-sm text-slate-500 text-center">{desc}</p>
+    </button>
+  );
+
+  return (
+    <div className="min-h-screen bg-slate-50 font-sans text-slate-800 p-4 md:p-8">
+      {view === 'menu' && (
+        <div className="max-w-5xl mx-auto animate-in fade-in slide-in-from-bottom-4">
+          <header className="text-center mb-12">
+            <h1 className="text-4xl font-extrabold text-slate-900 mb-4 flex items-center justify-center gap-3">
+              <Calendar className="w-10 h-10 text-indigo-600" />
+              歴史総合 学習アプリ
+            </h1>
+            <p className="text-lg text-slate-600">
+              年表で歴史の流れを掴み、ゲームで知識を定着させよう。
+            </p>
+          </header>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6 max-w-4xl mx-auto">
+            <MenuCard 
+              title="年表をみる" 
+              desc="日本と世界を横断的に比較。解説付き。"
+              icon={BookOpen} 
+              color="border-indigo-100 hover:border-indigo-400 hover:bg-indigo-50"
+              onClick={() => setView('timeline')}
+            />
+            <MenuCard 
+              title="タイムライン・ビルダー" 
+              desc="出来事を正しい順番に並べ替えよう (全10問)"
+              icon={ArrowDown} 
+              color="border-blue-100 hover:border-blue-400 hover:bg-blue-50"
+              onClick={() => setView('game1')}
+            />
+            <MenuCard 
+              title="コネクト・ヒストリー" 
+              desc="原因と結果のペアを見つけよう (全10問)"
+              icon={Lightbulb} 
+              color="border-rose-100 hover:border-rose-400 hover:bg-rose-50"
+              onClick={() => setView('game7')}
+            />
+            <MenuCard 
+              title="ボックス・ソーター" 
+              desc="出来事が起きた世紀を瞬時に判断 (全10問)"
+              icon={Trophy} 
+              color="border-orange-100 hover:border-orange-400 hover:bg-orange-50"
+              onClick={() => setView('game9')}
+            />
+          </div>
+          <footer className="mt-12 text-center text-slate-400 text-sm">
+            © History Sogo App
+          </footer>
+        </div>
+      )}
+
+      {view === 'timeline' && <TimelineView onBack={() => setView('menu')} />}
+      {view === 'game1' && <GameTimelineBuilder onBack={() => setView('menu')} />}
+      {view === 'game7' && <GameConnectHistory onBack={() => setView('menu')} />}
+      {view === 'game9' && <GameBoxSorter onBack={() => setView('menu')} />}
+    </div>
+  );
+}
